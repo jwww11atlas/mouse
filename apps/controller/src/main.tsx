@@ -528,7 +528,11 @@ function App() {
             start={setAim}
             stop={() => setAim(null)}
             send={send}
-            speed={Math.min(p.maxSpeed, stickLimit) * (precise ? p.precision / 100 : 1)}
+            speed={
+              Math.min(p.maxSpeed, stickLimit) *
+              (p.joystickSpeed / 100) *
+              (precise ? p.precision / 100 : 1)
+            }
           />
         </div>
       ) : (
@@ -744,7 +748,7 @@ function App() {
                 {full ? <Minimize /> : <Maximize />}
               </button>
             )}
-            {!full && !calibrating && (
+            {!full && !calibrating && tab !== "Settings" && (
               <button aria-label="Settings" onClick={() => go("Settings")}>
                 <Settings />
               </button>

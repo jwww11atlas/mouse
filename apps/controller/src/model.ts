@@ -113,6 +113,7 @@ const schema = z
     landscape: layout,
     bias: z.tuple([z.number().min(-5).max(5), z.number().min(-5).max(5)]),
     sensorOrder: z.enum(["zxy", "xyz"]).default("zxy"),
+    joystickSpeed: z.number().min(20).max(100).default(100),
     remoteMode: z.boolean().optional(),
     alignment: z.partialRecord(z.enum(["0", "90", "180", "270"]), alignment).default({}),
     gestures: z.record(z.enum(gestures), z.enum(actions)),

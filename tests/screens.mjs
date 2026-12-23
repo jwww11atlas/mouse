@@ -97,6 +97,30 @@ try {
   await page.mouse.move(box.x + 30, box.y + 52);
   await page.mouse.up();
   await page.locator("nav").getByRole("button", { name: "Settings" }).tap();
+  const prefs = page.locator(".preferences");
+  const speed = prefs.getByRole("slider", { name: "Joystick speed" });
+  await speed.press("ArrowLeft");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.profiles)[0].joystickSpeed), 99);
+  await speed.press("ArrowRight");
+  for (const title of [
+    "Motion",
+    "Appearance",
+    "Trackpad & gestures",
+    "Layout editor",
+    "Manage profiles",
+    "Power & diagnostics",
+  ]) {
+    await prefs.getByRole("button", { name: title, exact: true }).tap();
+    await prefs.getByRole("heading", { name: title, exact: true }).waitFor();
+    if (title === "Motion") {
+      await check(page, "Motion settings", 390, 844);
+      await prefs.getByLabel("Move without holding").check();
+      await prefs.getByLabel("Move without holding").uncheck();
+      await prefs.getByText("Advanced motion").tap();
+      await prefs.getByLabel("Smoothing").waitFor();
+    }
+    await prefs.getByRole("button", { name: "Back to settings" }).tap();
+  }
   await page.getByRole("button", { name: "Calibrate air mouse" }).tap();
   await page.getByText("Aim at the center").waitFor();
   await check(page, "calibration", 390, 844);
