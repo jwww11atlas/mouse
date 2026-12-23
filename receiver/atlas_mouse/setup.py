@@ -135,7 +135,7 @@ MESSAGES = {
     ),
     "done": (
         "Your iPhone is paired",
-        "On iPhone, tap Sign in. In Safari, choose Share → Add to Home Screen for one-tap access next time. Tap Enable motion to start.",
+        "On iPhone, tap Sign in. In Safari, choose Share → Add to Home Screen for one-tap access next time. Tap the large pad to enable motion.",
         "Show controller QR",
     ),
     "paused": ("Input is paused", "Resume input to connect your phone.", "Resume input"),

@@ -33,12 +33,12 @@ import { claim, register, pairing, login, Link } from "./link";
 import { Motion } from "./motion";
 import { biasFor, currentAngle, project, QuickZero } from "./calibration";
 import { Calibrate } from "./Calibrate";
-import { Handset } from "./Handset";
+import { Wheel } from "./Wheel";
 import { load, store, media, shortcuts, positions, type Action, type Profile } from "./model";
 import { Pad } from "./gestures";
 import { Settings as Preferences } from "./settings";
 import "./style.css";
-import "./handset.css";
+import "./calibration.css";
 const link = new Link(),
   motion = new Motion();
 const { send } = link;
@@ -276,6 +276,7 @@ function App() {
     control = air || tab === "Trackpad";
   const stats = useRef({ hz: 0, last: 0, shake: 0, seen: 0, angle: 0 });
   const scroll = useRef(0);
+  const aimPointer = useRef<number | null>(null);
   const quick = useRef<QuickZero | null>(null);
   const [zeroMessage, setZeroMessage] = useState("");
   const zeroTimer = useRef(0);
@@ -292,10 +293,16 @@ function App() {
     setZeroMessage("Hold still…");
     zeroTimer.current = window.setTimeout(() => endZero("Moved · try again"), 4000);
   }
-  function clutch() {
+  function setAim(pointer: number | null) {
+    aimPointer.current = pointer;
+    hold(pointer !== null);
+    if (link.pending?.[0] === "move") link.pending = null;
     endZero();
     motion.reset(motion.bias);
     stats.current.last = 0;
+  }
+  function stopAim(e: PointerEvent<HTMLButtonElement>) {
+    if (aimPointer.current === e.pointerId) setAim(null);
   }
   function save(next: Profile[]) {
     try {
@@ -322,8 +329,10 @@ function App() {
       return;
     }
     if (down === false) return;
-    if (a === "recenter") reset();
-    else if (a === "double") {
+    if (a === "recenter") {
+      if (air && sensor) zero();
+      else reset();
+    } else if (a === "double") {
       send("click", "primary");
       send("click", "primary");
     } else if (["primary", "secondary", "middle"].includes(a)) send("click", a);
@@ -335,6 +344,8 @@ function App() {
   pad.act = action;
   function release() {
     pad.stop();
+    aimPointer.current = null;
+    if (link.pending?.[0] === "move") link.pending = null;
     hold(false);
     fine(false);
     for (const k of ["primary", "middle", "secondary"]) send("release", k);
@@ -444,12 +455,11 @@ function App() {
         return;
       }
       const delta = motion.step(raw, dt, p, precise, gravity);
-      const active = p.remoteMode && p.continuous ? !holding : holding || p.continuous;
-      if (active) send("move", ...delta);
+      if (aimPointer.current !== null || p.continuous) send("move", ...delta);
     }
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
-  }, [sensor, live, tab, p, calibrating, precise, holding]);
+  }, [sensor, live, tab, p, calibrating, precise]);
   const style = {
     "--accent": p.accent,
     "--bg": p.customColors ? p.background : undefined,
@@ -463,43 +473,66 @@ function App() {
     "--speed": `${p.animation}ms`,
   } as CSSProperties;
   const capture = (e: PointerEvent<HTMLElement>) => e.currentTarget.setPointerCapture(e.pointerId);
-  const surface = (
+  const surface = air ? (
+    <div className="airPanel" style={{ minHeight: layout.air }}>
+      <button
+        type="button"
+        className={`surface aimPad ${sensor && (holding || p.continuous) ? "moving" : ""}`}
+        aria-label={sensor ? "Hold to move" : "Enable motion"}
+        aria-pressed={sensor && (holding || p.continuous)}
+        onClick={() => {
+          if (!sensor) allow();
+        }}
+        onPointerDown={(e) => {
+          if (!sensor || aimPointer.current !== null) return;
+          capture(e);
+          setAim(e.pointerId);
+        }}
+        onPointerUp={stopAim}
+        onPointerCancel={stopAim}
+        onLostPointerCapture={stopAim}
+      >
+        <Target />
+        <strong>
+          {zeroMessage ||
+            (!sensor
+              ? "Tap to enable motion"
+              : p.continuous
+                ? "Continuous"
+                : holding
+                  ? "Moving"
+                  : "Hold to move")}
+        </strong>
+      </button>
+      <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} />
+    </div>
+  ) : (
     <div
       role="application"
       aria-label={tab}
-      className={`surface ${holding || (air && p.continuous) ? "moving" : ""} ${!air && p.strip ? "strip" : ""}`}
-      style={{ minHeight: air ? layout.air : layout.pad }}
+      className={`surface ${holding ? "moving" : ""} ${p.strip ? "strip" : ""}`}
+      style={{ minHeight: layout.pad }}
       onPointerDown={(e) => {
         capture(e);
         hold(true);
-        if (!air)
-          pad.down(
-            e.pointerId,
-            e.clientX,
-            e.clientY,
-            e.clientX > e.currentTarget.getBoundingClientRect().right - 36,
-          );
+        pad.down(
+          e.pointerId,
+          e.clientX,
+          e.clientY,
+          e.clientX > e.currentTarget.getBoundingClientRect().right - 36,
+        );
       }}
       onPointerMove={(e) => {
-        if (!air) pad.move(e.pointerId, e.clientX, e.clientY);
+        pad.move(e.pointerId, e.clientX, e.clientY);
       }}
       onPointerUp={(e) => {
         hold(false);
-        if (!air) pad.up(e.pointerId);
+        pad.up(e.pointerId);
       }}
       onPointerCancel={release}
     >
-      {air ? (
-        <>
-          <Target />
-          <strong>{p.continuous ? "Continuous" : holding ? "Moving" : "Hold to move"}</strong>
-        </>
-      ) : (
-        <>
-          <Touchpad />
-          <strong>Trackpad</strong>
-        </>
-      )}
+      <Touchpad />
+      <strong>Trackpad</strong>
     </div>
   );
   const coords = positions(layout.buttons, p.size, p.spacing);
@@ -533,35 +566,45 @@ function App() {
       </div>
     ),
     buttons: (
-      <div className={`clicks ${p.leftHand ? "reverse" : ""}`}>
-        {["primary", "middle", "secondary"].map((k, i) => (
+      <div className={`clicks ${air ? "airClicks" : ""} ${p.leftHand ? "reverse" : ""}`}>
+        {(air ? ["primary", "secondary"] : ["primary", "middle", "secondary"]).map((k) => (
           <button
+            type="button"
             key={k}
-            aria-label={k}
+            aria-label={k === "primary" ? "Left" : k === "secondary" ? "Right" : "Middle"}
             onPointerDown={(e) => {
+              if (e.currentTarget.dataset.pointer) return;
               capture(e);
+              e.currentTarget.dataset.pointer = String(e.pointerId);
               send("press", k);
             }}
-            onLostPointerCapture={() => send("release", k)}
+            onLostPointerCapture={(e) => {
+              if (e.currentTarget.dataset.pointer !== String(e.pointerId)) return;
+              delete e.currentTarget.dataset.pointer;
+              send("release", k);
+            }}
           >
-            {i === 1 ? <Mouse /> : i === 0 ? "Left" : "Right"}
+            {k === "middle" ? <Mouse /> : k === "primary" ? "Left" : "Right"}
           </button>
         ))}
-        <button
-          aria-label="Slide to scroll"
-          onPointerDown={(e) => {
-            capture(e);
-            scroll.current = e.clientY;
-          }}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              send("scroll", 0, (e.clientY - scroll.current) * p.scrollSpeed * (p.natural ? 1 : -1));
+        {!air && (
+          <button
+            type="button"
+            aria-label="Slide to scroll"
+            onPointerDown={(e) => {
+              capture(e);
               scroll.current = e.clientY;
-            }
-          }}
-        >
-          <ArrowUpDown />
-        </button>
+            }}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                send("scroll", 0, (e.clientY - scroll.current) * p.scrollSpeed * (p.natural ? 1 : -1));
+                scroll.current = e.clientY;
+              }
+            }}
+          >
+            <ArrowUpDown />
+          </button>
+        )}
       </div>
     ),
   };
@@ -614,34 +657,8 @@ function App() {
             calibrate(false);
           }}
         />
-      ) : air && p.remoteMode ? (
-        <Handset
-          profile={p}
-          sensor={sensor}
-          precise={precise}
-          holding={holding}
-          send={send}
-          enable={() => allow()}
-          calibrate={() => allow(true)}
-          recenter={zero}
-          clutch={clutch}
-          zeroMessage={zeroMessage}
-          hold={hold}
-          fine={fine}
-          toggle={() => {
-            release();
-            reset();
-            save([{ ...p, continuous: !p.continuous }, ...items.slice(1)]);
-          }}
-          allowed={link.allowed}
-        />
       ) : control ? (
         <section className="controls">
-          {air && !sensor && (
-            <button className="blue" onClick={() => allow()}>
-              Enable motion
-            </button>
-          )}
           {layout.groups.map((k) => (
             <div className={`group g-${k}`} key={k}>
               {groups[k]}

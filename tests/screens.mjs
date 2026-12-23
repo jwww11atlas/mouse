@@ -87,11 +87,17 @@ try {
   await page.getByRole("button", { name: "Create passkey" }).click();
   assert.equal(page.url(), "https://pc.atlas.test/");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Enable motion", exact:true }).waitFor();
-  await page.getByRole("button", { name: "A · Left click" }).tap();
-  await page.getByRole("button", { name: "B · Right click" }).tap();
-  await page.getByRole("button", { name: "Scroll up" }).tap();
-  await page.getByRole("button", { name: "Calibrate" }).tap();
+  await page.getByRole("button", { name: "Enable motion", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Left" }).tap();
+  await page.getByRole("button", { name: "Right" }).tap();
+  const wheel = page.getByRole("button", { name: "Scroll wheel" });
+  const box = await wheel.boundingBox();
+  await page.mouse.move(box.x + 30, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 30, box.y + 52);
+  await page.mouse.up();
+  await page.locator("nav").getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("button", { name: "Calibrate air mouse" }).tap();
   await page.getByText("Aim at the center").waitFor();
   await check(page, "calibration", 390, 844);
   await page.evaluate(() => {
@@ -126,8 +132,29 @@ try {
   assert.ok(!inputs.some(([op]) => op === "move"));
   await page.getByText("Save calibration").tap();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.profiles)[0].x), 36);
-  await page.getByRole("button", { name: "Change pointing mode" }).tap();
-  await page.getByText("Hold to aim").waitFor();
+  const aim = page.getByRole("button", { name: "Hold to move" });
+  await aim.waitFor();
+  const turn = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 8; i++) {
+        await new Promise(requestAnimationFrame);
+        window.dispatchEvent(
+          new DeviceMotionEvent("devicemotion", { rotationRate: { alpha: -40, beta: 0, gamma: 0 } }),
+        );
+      }
+      await new Promise(requestAnimationFrame);
+    });
+  await turn();
+  assert.ok(!inputs.some(([op]) => op === "move"));
+  await aim.hover();
+  await page.mouse.down();
+  await turn();
+  await page.mouse.up();
+  const moves = () => inputs.filter(([op]) => op === "move").length;
+  const count = moves();
+  assert.ok(count > 0);
+  await turn();
+  assert.equal(moves(), count);
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     for (const name of ["Air Mouse", "Trackpad", "Keyboard", "Media", "Settings"]) {

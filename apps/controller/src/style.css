@@ -221,10 +221,68 @@ section {
   flex: 2;
   min-height: calc(var(--size) * 1.28);
 }
-.clicks button:nth-child(even) {
+.clicks:not(.airClicks) button:nth-child(even) {
   flex: 0.8;
   min-width: 44px;
   color: var(--muted);
+}
+.airPanel {
+  flex: 1;
+  position: relative;
+  container-type: size;
+}
+.airPanel .aimPad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: clamp(20px, 10cqh, 54px) 0 0;
+  transform: none;
+}
+.airPanel .wheel {
+  position: absolute;
+  top: clamp(4px, 4cqh, 22px);
+  left: 50%;
+  margin-left: -30px;
+  width: 60px;
+  height: clamp(44px, 21cqh, 90px);
+  min-height: 44px;
+  padding: 4px 9px;
+  background: transparent;
+  border: none;
+}
+.wheel span,
+.glass .wheel span {
+  width: 100%;
+  height: 100%;
+  border-radius: 24px;
+  border: 2px solid #080e19;
+  background:
+    linear-gradient(#0c1526e6, transparent 30% 70%, #0c1526e6),
+    repeating-linear-gradient(#73839e 0 2px, #29374e 2px 7px) center var(--roll, 0px) / 100% 7px;
+  box-shadow:
+    0 1px 1px #ffffff35,
+    inset 0 0 8px #0009;
+}
+.wheel:active span {
+  border-color: var(--accent);
+}
+@container (max-height: 320px) {
+  .airPanel .target {
+    width: 23cqh;
+  }
+}
+@container (max-height: 185px) {
+  .airPanel .aimPad {
+    padding-top: 28px;
+  }
+  .airPanel .target {
+    width: 19cqh;
+  }
+  .airPanel strong {
+    bottom: 3%;
+    font-size: 14px;
+  }
 }
 .reverse {
   flex-direction: row-reverse;

@@ -13,19 +13,13 @@ import {
   Settings2,
   Crosshair,
   Focus,
-  Mouse,
-  ChevronUp,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Scan,
   Keyboard,
   Touchpad,
   Music,
   Wifi,
   Check,
 } from "lucide-react";
-import { Brand } from "../../../packages/shared/Brand";
+import { Brand, Target } from "../../../packages/shared/Brand";
 import "./style.css";
 function valid(s: string) {
   return /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\/?$/.test(s) ? s : "";
@@ -47,35 +41,24 @@ function Phone() {
           <div className="sub">
             <b /> Windows PC <span>12 ms</span>
           </div>
+          <div className="glass">
+            <i className="wheel" />
+            <Target />
+            <strong>Hold to move</strong>
+          </div>
           <div className="tools">
-            <span>Continuous</span>
-            <span>
-              <Scan />
-              Calibrate
-            </span>
-          </div>
-          <div className="padArt">
-            <ChevronUp />
-            <ChevronLeft />
-            <Mouse />
-            <ChevronRight />
-            <ChevronDown />
-          </div>
-          <div className="clicks">
-            <Focus />
-            <span>A</span>
-            <b>B</b>
-          </div>
-          <div className="tools trim">
-            <span>−</span>
             <span>
               <Crosshair />
               Recenter
             </span>
-            <span>+</span>
+            <span>
+              <Focus />
+              Precision
+            </span>
           </div>
-          <div className="tools">
-            <span className="grip">Hold to reposition</span>
+          <div className="clicks">
+            <span>Left</span>
+            <span>Right</span>
           </div>
           <div className="dock">
             <MousePointer2 />
@@ -109,7 +92,7 @@ const faq = [
   ],
   [
     "Why isn’t the cursor moving?",
-    "Tap Calibrate and allow motion. Point at center and follow the arrows. In Hold mode, press Hold to aim as you move. If access was denied, check Safari permissions or switch to Trackpad. Windows may block input to elevated apps.",
+    "Tap the large pad to enable motion in Safari, then hold it and turn your wrist. Slide the top wheel to scroll. Run calibration in Settings. If sensor access was denied, review Safari’s site permissions or switch to Trackpad. Windows may block input to elevated apps.",
   ],
 ];
 function App() {

@@ -5,6 +5,13 @@ import { defaults, preset, parseProfile, store, load, positions } from "../apps/
 import { Pad, swipe, gesture } from "../apps/controller/src/gestures.ts";
 import { Calibration, fit, project, QuickZero, type Vec } from "../apps/controller/src/calibration.ts";
 const p = preset("Everyday");
+test("handset profiles return to hold-to-move and retain calibration", () => {
+  const alignment = { "0": fit([0, 0, 0], [20, 0, 0], [0, 15, 0]) };
+  const restored = parseProfile(JSON.stringify({ ...p, alignment, remoteMode: true, continuous: true }));
+  assert.equal(restored.continuous, false);
+  assert.deepEqual(restored.alignment, alignment);
+  assert.equal("remoteMode" in restored, false);
+});
 test("quick recenter ignores wrist turns and measures the remaining bias", () => {
   const zero = new QuickZero();
   for (let i = 0; i < 30; i++) assert.equal(zero.feed([0.2, 0.1], 1 / 60, 9.81), undefined);

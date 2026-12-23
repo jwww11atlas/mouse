@@ -101,28 +101,34 @@ const vector = (limit: number) =>
   ]);
 const alignment = z.strictObject({ zero: vector(5), right: vector(1.5), down: vector(1.5) });
 export type Alignment = z.infer<typeof alignment>;
-const schema = z.strictObject({
-  name: z.string().trim().min(1).max(36),
-  mode: z.enum(["Air Mouse", "Trackpad", "Keyboard", "Media"]),
-  theme: z.enum(["Dark", "Light", "OLED", "System"]),
-  accent: z.string().regex(/^#[\da-f]{6}$/i),
-  background: z.string().regex(/^#[\da-f]{6}$/i),
-  button: z.string().regex(/^#[\da-f]{6}$/i),
-  portrait: layout,
-  landscape: layout,
-  bias: z.tuple([z.number().min(-5).max(5), z.number().min(-5).max(5)]),
-  sensorOrder: z.enum(["zxy", "xyz"]).default("zxy"),
-  remoteMode: z.boolean().default(true),
-  alignment: z.partialRecord(z.enum(["0", "90", "180", "270"]), alignment).default({}),
-  gestures: z.record(z.enum(gestures), z.enum(actions)),
-  ...(Object.fromEntries(Object.entries(toggles).map(([k]) => [k, z.boolean()])) as Record<
-    keyof typeof toggles,
-    z.ZodBoolean
-  >),
-  ...(Object.fromEntries(
-    Object.entries(ranges).map(([k, [min, max]]) => [k, z.number().min(min).max(max)]),
-  ) as Record<keyof typeof ranges, z.ZodNumber>),
-});
+const schema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(36),
+    mode: z.enum(["Air Mouse", "Trackpad", "Keyboard", "Media"]),
+    theme: z.enum(["Dark", "Light", "OLED", "System"]),
+    accent: z.string().regex(/^#[\da-f]{6}$/i),
+    background: z.string().regex(/^#[\da-f]{6}$/i),
+    button: z.string().regex(/^#[\da-f]{6}$/i),
+    portrait: layout,
+    landscape: layout,
+    bias: z.tuple([z.number().min(-5).max(5), z.number().min(-5).max(5)]),
+    sensorOrder: z.enum(["zxy", "xyz"]).default("zxy"),
+    remoteMode: z.boolean().optional(),
+    alignment: z.partialRecord(z.enum(["0", "90", "180", "270"]), alignment).default({}),
+    gestures: z.record(z.enum(gestures), z.enum(actions)),
+    ...(Object.fromEntries(Object.entries(toggles).map(([k]) => [k, z.boolean()])) as Record<
+      keyof typeof toggles,
+      z.ZodBoolean
+    >),
+    ...(Object.fromEntries(
+      Object.entries(ranges).map(([k, [min, max]]) => [k, z.number().min(min).max(max)]),
+    ) as Record<keyof typeof ranges, z.ZodNumber>),
+  })
+  .transform(({ remoteMode, ...profile }) => {
+    // Migrate the handset's continuous default without discarding saved calibration.
+    if (remoteMode !== undefined) profile.continuous = false;
+    return profile;
+  });
 export type Profile = z.infer<typeof schema>;
 type Tool = Profile["portrait"]["buttons"][number];
 export function positions(buttons: Tool[], height: number, gap: number) {
@@ -178,11 +184,9 @@ export function preset(name: string): Profile {
     ...Object.fromEntries(Object.entries(ranges).map(([k, v]) => [k, v[2]])),
     ...(
       {
-        Everyday: { continuous: true },
         Precision: { x: 7, y: 7, smoothing: 55 },
-        "Couch and TV": { continuous: true, x: 21, y: 21, size: 65 },
+        "Couch and TV": { x: 21, y: 21, size: 65 },
         Presentations: {
-          continuous: true,
           gestures: {
             ...Object.fromEntries(gestures.map((g) => [g, "none"])),
             tap: "primary",
