@@ -527,7 +527,7 @@ function App() {
             start={setAim}
             stop={() => setAim(null)}
             send={send}
-            speed={Math.min(p.maxSpeed, 1600) * (precise ? p.precision / 100 : 1)}
+            speed={Math.min(p.maxSpeed, 2000) * (precise ? p.precision / 100 : 1)}
           />
         </div>
       ) : (
@@ -591,7 +591,7 @@ function App() {
       </button>
       <div className="zones">
         <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} aiming={aiming} />
-        {(p.leftHand ? ["primary", "secondary"] : ["secondary", "primary"]).map((key) => (
+        {(p.leftHand ? ["secondary", "primary"] : ["primary", "secondary"]).map((key) => (
           <button
             type="button"
             key={key}

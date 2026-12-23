@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type PointerEvent } from "react";
 import type { Command } from "./link";
+import { StickMotion } from "./stickMotion";
 
 type Props = {
   speed: number;
@@ -38,21 +39,24 @@ export function Joystick({ speed, start, stop, owner, send }: Props) {
     const distance = Math.hypot(x, y);
     const scale = Math.min(1, d.radius / (distance || 1));
     if (knob.current) knob.current.style.transform = `translate(${x * scale}px,${y * scale}px)`;
-    const amount = Math.max(0, Math.min(1, (distance / d.radius - 0.1) / 0.9));
-    const gain = amount ** 1.7 / (distance || 1);
-    d.vx = x * gain;
-    d.vy = y * gain;
+    d.vx = (x * scale) / d.radius;
+    d.vy = (y * scale) / d.radius;
   }
   function down(e: PointerEvent<HTMLButtonElement>) {
     if (active.current || owner.current !== null) return;
     const rect = e.currentTarget.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2,
+      centerY = rect.top + rect.height / 2;
+    // Grabbing anywhere on the thumb starts at rest. Tapping the outer ring
+    // still gives an immediate throw in the chosen direction.
+    const grabbed = Math.hypot(e.clientX - centerX, e.clientY - centerY) <= rect.width * 0.2;
     const id = e.pointerId;
     e.currentTarget.setPointerCapture(id);
     start(id);
     const d = {
       id,
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
+      x: grabbed ? e.clientX : centerX,
+      y: grabbed ? e.clientY : centerY,
       radius: rect.width * 0.3,
       vx: 0,
       vy: 0,
@@ -60,23 +64,16 @@ export function Joystick({ speed, start, stop, owner, send }: Props) {
     };
     active.current = d;
     move(e);
-    let last = performance.now(),
-      fx = 0,
-      fy = 0;
+    let last = performance.now();
+    const motion = new StickMotion();
     function tick(now: number) {
       if (active.current !== d || owner.current !== id || document.hidden) {
         reset();
         return;
       }
-      const step = Math.min(0.05, Math.max(0, (now - last) / 1000)) * rate.current;
+      const [x, y] = motion.step(d.vx, d.vy, (now - last) / 1000, rate.current);
       last = now;
-      fx += step * d.vx;
-      fy += step * d.vy;
-      const x = Math.trunc(fx),
-        y = Math.trunc(fy);
       if (x || y) send("move", x, y);
-      fx -= x;
-      fy -= y;
       d.frame = requestAnimationFrame(tick);
     }
     d.frame = requestAnimationFrame(tick);

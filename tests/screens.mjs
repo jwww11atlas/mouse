@@ -171,7 +171,7 @@ try {
   }
   assert.equal(clicks().length, 2);
   await page.locator(".zones button:not(.wheel)").first().tap();
-  assert.deepEqual(clicks().at(-1), ["click", "secondary"]);
+  assert.deepEqual(clicks().at(-1), ["click", "primary"]);
   const toggle = page.getByRole("switch", { name: "Joystick" });
   await aim.hover();
   await page.mouse.down();
@@ -183,11 +183,11 @@ try {
   await turn();
   assert.equal(moves(), start);
   const pad = await stick.boundingBox();
-  await stick.hover();
+  await page.mouse.move(pad.x + pad.width * 0.6, pad.y + pad.height / 2);
   await page.mouse.down();
   await turn();
   assert.equal(moves(), start);
-  await page.mouse.move(pad.x + pad.width * 0.85, pad.y + pad.height / 2);
+  await page.mouse.move(pad.x + pad.width * 0.95, pad.y + pad.height / 2);
   await turn();
   await page.mouse.up();
   const end = moves();
@@ -200,7 +200,12 @@ try {
   );
   await turn();
   assert.equal(moves(), end);
+  await page.locator(".zones button:not(.wheel)").last().tap();
   await page.getByRole("button", { name: "Left" }).tap();
+  assert.deepEqual(clicks().slice(-2), [
+    ["click", "secondary"],
+    ["click", "primary"],
+  ]);
   await toggle.tap();
   await aim.waitFor();
   await aim.hover();
@@ -228,6 +233,7 @@ try {
         );
         const center = (b) => b.x + b.width / 2;
         assert.ok(Math.abs(center(strip) - center(panel)) < 1);
+        assert.ok(center(l) < center(strip) && center(strip) < center(r));
         assert.ok(
           Math.abs(r.width - l.width) < 1 && Math.abs(center(r) + center(l) - 2 * center(strip)) < 1,
         );

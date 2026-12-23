@@ -1,10 +1,38 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Motion, axes, detectOrder } from "../apps/controller/src/motion.ts";
+import { StickMotion } from "../apps/controller/src/stickMotion.ts";
 import { defaults, preset, parseProfile, store, load, positions } from "../apps/controller/src/model.ts";
 import { Pad, swipe, gesture } from "../apps/controller/src/gestures.ts";
 import { Calibration, fit, project, QuickZero, type Vec } from "../apps/controller/src/calibration.ts";
 const p = preset("Everyday");
+test("joystick provides fine control near center and fast full travel at different frame rates", () => {
+  for (const hz of [30, 60, 120]) {
+    function travel(x: number, y = 0) {
+      const stick = new StickMotion();
+      let dx = 0,
+        dy = 0;
+      for (let i = 0; i < hz; i++) {
+        const [a, b] = stick.step(x, y, 1 / hz, 2000);
+        dx += a;
+        dy += b;
+      }
+      return Math.hypot(dx, dy);
+    }
+    assert.equal(travel(0.05, 0.05), 0);
+    assert.ok(travel(0.2) > 10 && travel(0.2) < 30);
+    assert.ok(travel(0.6) > 450);
+    assert.ok(Math.abs(travel(1) - 2000) <= 1);
+    assert.ok(Math.abs(travel(1, 1) - 2000) <= 2);
+  }
+});
+test("joystick stops at neutral, reverses without coast and ignores stale frames", () => {
+  const s = new StickMotion();
+  assert.ok(s.step(1, 0, 0.016, 2000)[0] > 0);
+  assert.ok(s.step(-0.5, 0, 0.016, 2000)[0] < 0);
+  assert.deepEqual(s.step(0, 0, 0.016, 2000), [0, 0]);
+  assert.deepEqual(s.step(1, 0, 0.4, 2000), [0, 0]);
+});
 test("handset profiles return to hold-to-move and retain calibration", () => {
   const alignment = { "0": fit([0, 0, 0], [20, 0, 0], [0, 15, 0]) };
   const restored = parseProfile(JSON.stringify({ ...p, alignment, remoteMode: true, continuous: true }));

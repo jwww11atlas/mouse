@@ -49,8 +49,8 @@ function Phone() {
               Joystick <i />
             </small>
             <div className="zones">
-              <span>R</span>
               <span>L</span>
+              <span>R</span>
             </div>
           </div>
           <div className="tools">
