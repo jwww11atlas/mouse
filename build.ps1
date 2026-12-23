@@ -15,7 +15,7 @@ $audit = "$Root\.tools\audit\bin\cargo-audit.exe"
 if (!(Test-Path $audit)) { throw 'Run setup.ps1 -DependenciesOnly to install cargo-audit.' }
 Run-Checked $audit audit --file native/Cargo.lock
 Run-Checked cargo fmt --manifest-path native/Cargo.toml --check
-Run-Checked cargo test --manifest-path native/Cargo.toml --locked --release -- --include-ignored
+Run-Checked cargo test --manifest-path native/Cargo.toml --locked --release '--' --include-ignored
 Run-Checked cargo build --manifest-path native/Cargo.toml --locked --release
 if (Test-Path dist/AtlasMouse) { Remove-Item dist/AtlasMouse -Recurse -Force }
 New-Item dist/AtlasMouse -ItemType Directory | Out-Null
