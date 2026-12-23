@@ -48,7 +48,7 @@ export function Joystick({ speed, start, stop, owner, send }: Props) {
     const centerX = rect.left + rect.width / 2,
       centerY = rect.top + rect.height / 2;
     // Grabbing anywhere on the thumb starts at rest. Tapping the outer ring
-    // still gives an immediate throw in the chosen direction.
+    // starts accelerating in the chosen direction.
     const grabbed = Math.hypot(e.clientX - centerX, e.clientY - centerY) <= rect.width * 0.2;
     const id = e.pointerId;
     e.currentTarget.setPointerCapture(id);

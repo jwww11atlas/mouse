@@ -227,7 +227,7 @@ section {
   color: var(--muted);
 }
 .airPanel {
-  --row: clamp(44px, 27cqh, 146px);
+  --row: max(44px, 39cqh);
   --strip: clamp(60px, 20%, 88px);
   flex: 1;
   position: relative;
@@ -271,9 +271,9 @@ section {
 }
 .airPanel .aimPad .target {
   position: absolute;
-  top: 60%;
+  top: 61%;
   translate: 0 -50%;
-  width: min(86px, 14cqh);
+  width: min(86px, 13cqh);
 }
 .airPanel .aimPad strong {
   bottom: 15%;
@@ -348,7 +348,7 @@ section {
   background: var(--panel);
 }
 .airPanel .stick {
-  width: min(66cqw, 51cqh, 252px);
+  width: min(66cqw, 47cqh, 252px);
   aspect-ratio: 1;
   min-height: 0;
   display: flex;
@@ -377,7 +377,7 @@ section {
   }
   .airPanel .aimPad .target {
     width: 11cqh;
-    top: 56%;
+    top: 60%;
   }
 }
 @container (max-height: 285px) {

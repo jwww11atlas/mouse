@@ -42,6 +42,7 @@ import { biasFor, currentAngle, project, QuickZero } from "./calibration";
 import { Calibrate } from "./Calibrate";
 import { Wheel } from "./Wheel";
 import { Joystick } from "./Joystick";
+import { stickLimit } from "./stickMotion";
 import { load, store, media, shortcuts, positions, type Action, type Profile } from "./model";
 import { Pad } from "./gestures";
 import { Settings as Preferences } from "./settings";
@@ -527,7 +528,7 @@ function App() {
             start={setAim}
             stop={() => setAim(null)}
             send={send}
-            speed={Math.min(p.maxSpeed, 2000) * (precise ? p.precision / 100 : 1)}
+            speed={Math.min(p.maxSpeed, stickLimit) * (precise ? p.precision / 100 : 1)}
           />
         </div>
       ) : (

@@ -234,6 +234,8 @@ try {
         const center = (b) => b.x + b.width / 2;
         assert.ok(Math.abs(center(strip) - center(panel)) < 1);
         assert.ok(center(l) < center(strip) && center(strip) < center(r));
+        assert.ok(l.height > panel.height * 0.37 && r.height === l.height);
+        assert.ok(base.y >= l.y + l.height);
         assert.ok(
           Math.abs(r.width - l.width) < 1 && Math.abs(center(r) + center(l) - 2 * center(strip)) < 1,
         );

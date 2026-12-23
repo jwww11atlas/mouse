@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Motion, axes, detectOrder } from "../apps/controller/src/motion.ts";
-import { StickMotion } from "../apps/controller/src/stickMotion.ts";
+import { StickMotion, stickLimit } from "../apps/controller/src/stickMotion.ts";
 import { defaults, preset, parseProfile, store, load, positions } from "../apps/controller/src/model.ts";
 import { Pad, swipe, gesture } from "../apps/controller/src/gestures.ts";
 import { Calibration, fit, project, QuickZero, type Vec } from "../apps/controller/src/calibration.ts";
@@ -21,17 +21,24 @@ test("joystick provides fine control near center and fast full travel at differe
     }
     assert.equal(travel(0.05, 0.05), 0);
     assert.ok(travel(0.2) > 10 && travel(0.2) < 30);
-    assert.ok(travel(0.6) > 450);
-    assert.ok(Math.abs(travel(1) - 2000) <= 1);
-    assert.ok(Math.abs(travel(1, 1) - 2000) <= 2);
+    assert.ok(travel(0.6) > 300 && travel(0.6) < 360);
+    assert.ok(Math.abs(travel(1) - 900) <= 1);
+    assert.ok(Math.abs(travel(1, 1) - 900) <= 2);
   }
 });
 test("joystick stops at neutral, reverses without coast and ignores stale frames", () => {
   const s = new StickMotion();
-  assert.ok(s.step(1, 0, 0.016, 2000)[0] > 0);
-  assert.ok(s.step(-0.5, 0, 0.016, 2000)[0] < 0);
+  assert.ok(s.step(1, 0, 0.025, 2000)[0] > 0);
+  assert.ok(s.step(-0.5, 0, 0.025, 2000)[0] < 0);
   assert.deepEqual(s.step(0, 0, 0.016, 2000), [0, 0]);
   assert.deepEqual(s.step(1, 0, 0.4, 2000), [0, 0]);
+});
+test("a hard throw ramps up over 200 ms, caps speed and brakes immediately", () => {
+  const stick = new StickMotion();
+  const frames = Array.from({ length: 6 }, () => stick.step(1, 0, 0.05, stickLimit)[0]);
+  assert.deepEqual(frames, [6, 19, 31, 44, 50, 50]);
+  assert.ok(stick.step(0.2, 0, 0.05, stickLimit)[0] <= 1);
+  assert.deepEqual(stick.step(0, 0, 0.05, stickLimit), [0, 0]);
 });
 test("handset profiles return to hold-to-move and retain calibration", () => {
   const alignment = { "0": fit([0, 0, 0], [20, 0, 0], [0, 15, 0]) };

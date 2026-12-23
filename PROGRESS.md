@@ -7,7 +7,7 @@
 - [x] Tray, dashboard, safety guard, setup wizard, diagnostics and optional startup
 - [x] Public launcher, isolated private PWA and pinned deployment workflows
 - [x] Installation, upgrade, uninstall, troubleshooting, security guide and hardware checklist
-- [x] Type check, frontend lint, Python lint, 16 frontend tests and 40 backend tests
+- [x] Type check, frontend lint, Python lint, 17 frontend tests and 40 backend tests
 - [x] Top L/R zones with centered scroll strip, variable-speed thumb joystick, automatic wrist calibration, local aiming preview and quick drift correction
 - [x] WebKit landing/access and Edge virtual WebAuthn registration, login, WSS, layout and disconnect tests
 - [x] Dependency review, secret scan, Windows packaging and isolated executable smoke verification
