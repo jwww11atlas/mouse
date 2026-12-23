@@ -511,6 +511,7 @@ function App() {
     "--bg": p.customColors ? p.background : undefined,
     "--btn": p.customColors ? p.button : undefined,
     "--size": `${p.size}px`,
+    "--air-row": `${p.airRowHeight}cqh`,
     "--radius": `${p.radius}px`,
     "--gap": `${p.spacing}px`,
     "--font": `${p.fontSize}px`,

@@ -21,6 +21,7 @@ import {
   parseProfile,
   preset,
   ranges,
+  rowHeight,
   positions,
   type Profile,
 } from "./model";
@@ -51,6 +52,7 @@ const names: Record<string, string> = {
   maxSpeed: "Speed limit",
   precision: "Precision mode speed",
   trackSpeed: "Trackpad speed",
+  airRowHeight: "L / Scroll / R height",
   trackAcceleration: "Trackpad acceleration",
   natural: "Natural scrolling",
   strip: "Scroll along right edge",
@@ -135,8 +137,13 @@ export function Settings({ items, save, calibrate, diagnostics }: Props) {
           </label>
         );
       if (typeof value === "number") {
-        const [min, max] = k === "joystickSpeed" ? [20, 100] : ranges[k as keyof typeof ranges];
-        const unit = ["joystickSpeed", "precision", "opacity"].includes(k)
+        const [min, max] =
+          k === "airRowHeight"
+            ? [rowHeight.min, rowHeight.max]
+            : k === "joystickSpeed"
+              ? [20, 100]
+              : ranges[k as keyof typeof ranges];
+        const unit = ["airRowHeight", "joystickSpeed", "precision", "opacity"].includes(k)
           ? "%"
           : k === "animation"
             ? " ms"
@@ -203,7 +210,9 @@ export function Settings({ items, save, calibrate, diagnostics }: Props) {
             <Crosshair />
             Calibrate air mouse
           </button>
-          <div className="prefGroup quick">{fields("joystickSpeed", "trackSpeed", "scrollSpeed")}</div>
+          <div className="prefGroup quick">
+            {fields("joystickSpeed", "trackSpeed", "scrollSpeed", "airRowHeight")}
+          </div>
           <div className="prefGroup prefLinks">
             {pages.map(([title, Icon]) => (
               <button

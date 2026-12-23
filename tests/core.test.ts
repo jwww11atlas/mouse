@@ -160,7 +160,11 @@ test("integrates time consistently", () => {
   assert.ok(Math.abs(distance(60) - distance(120)) < 2);
 });
 test("profiles persist and imports are strict", () => {
-  const legacy = JSON.stringify({ ...p, joystickSpeed: undefined });
+  const legacy = JSON.stringify({ ...p, joystickSpeed: undefined, airRowHeight: undefined });
+  assert.equal(parseProfile(legacy).airRowHeight, 35);
+  for (const airRowHeight of [14, 46, 25.5]) {
+    assert.throws(() => parseProfile(JSON.stringify({ ...p, airRowHeight })));
+  }
   assert.equal(parseProfile(legacy).joystickSpeed, 100);
   assert.throws(() => parseProfile(JSON.stringify({ ...p, joystickSpeed: 101 })));
   let data = "";

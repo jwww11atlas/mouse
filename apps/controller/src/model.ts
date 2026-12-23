@@ -56,6 +56,7 @@ const layout = z.strictObject({
     .refine((g) => new Set(g).size === 3),
   buttons: z.array(control).max(12),
 });
+export const rowHeight = { min: 15, max: 45, default: 35 };
 export const ranges = {
   x: [1, 60, 15],
   y: [1, 60, 15],
@@ -114,6 +115,7 @@ const schema = z
     bias: z.tuple([z.number().min(-5).max(5), z.number().min(-5).max(5)]),
     sensorOrder: z.enum(["zxy", "xyz"]).default("zxy"),
     joystickSpeed: z.number().min(20).max(100).default(100),
+    airRowHeight: z.number().int().min(rowHeight.min).max(rowHeight.max).default(rowHeight.default),
     remoteMode: z.boolean().optional(),
     alignment: z.partialRecord(z.enum(["0", "90", "180", "270"]), alignment).default({}),
     gestures: z.record(z.enum(gestures), z.enum(actions)),

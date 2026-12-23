@@ -27,6 +27,8 @@ The dashboard close button minimizes to the tray. Open Atlas again to show it. *
 8. Media uses Windows media keys, browser keys, F11 and a Core Audio **set** slider. The slider does not read current volume. The target application must handle these keys. Desktop Settings controls the permitted media and editing shortcuts.
 9. **Settings** saves changes automatically to the selected profile on this phone. Adjust joystick, trackpad and scroll speeds on the first screen. Joystick speed defaults to 100% of the existing limit. Open **Motion** for sensitivity or **Trackpad & gestures** to change tap actions. Unlock **Layout editor** to reposition tools and groups separately for each orientation. Use **Manage profiles** to export a backup before clearing website data.
 
+**Resize the Air Mouse controls:** In Settings, adjust **L / Scroll / R height** from 15% to 45% of the pad. Each profile saves its own height for both motion and joystick modes. The default is 35%, with a minimum touch height of 44 pixels.
+
 **Stop immediately:** press Ctrl + Alt + F12 (or the configured F-key) to disconnect and pause. Resume locally. Use Devices to revoke the phone. Remove its passkey in Apple Passwords separately. If a device is lost, revoke it in Tailscale too.
 
 ## Troubleshooting

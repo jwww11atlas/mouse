@@ -102,6 +102,24 @@ try {
   await speed.press("ArrowLeft");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.profiles)[0].joystickSpeed), 99);
   await speed.press("ArrowRight");
+  const height = prefs.getByRole("slider", { name: "L / Scroll / R height" });
+  for (const [key, percent] of [["Home", 15], ["End", 45]]) {
+    await height.press(key);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.profiles)[0].airRowHeight), percent);
+    await page.locator("nav").getByRole("button", { name: "Air Mouse" }).tap();
+    const panel = await page.locator(".airPanel").boundingBox();
+    const toggle = page.getByRole("switch", { name: "Joystick" });
+    for (const mode of ["motion", "joystick"]) {
+      const row = await page.locator(".zones").boundingBox();
+      assert.ok(Math.abs(row.height - Math.max(44, panel.height * percent / 100)) < 2);
+      const content = await page.locator(mode === "motion" ? ".aimPad strong" : ".stick").boundingBox();
+      assert.ok(content.y + content.height <= row.y);
+      await toggle.tap();
+    }
+    await page.locator("nav").getByRole("button", { name: "Settings" }).tap();
+    assert.equal(await height.inputValue(), String(percent));
+  }
+  for (let i = 0; i < 10; i++) await height.press("ArrowLeft");
   for (const title of [
     "Motion",
     "Appearance",
