@@ -177,8 +177,8 @@ export function Settings({ items, save, calibrate, diagnostics }: Props) {
       <details>
         <summary>Motion</summary>
         <p>
-          Hold anywhere except the wheel to aim. Tap R or L to click after releasing. In Continuous mode,
-          tap the upper pad to pause before clicking. Calibrate separately in each orientation.
+          Hold the pad to aim. Release before tapping R or L. In Continuous mode, tap the pad to pause.
+          Joystick turns off motion input. Calibrate separately in each orientation.
         </p>
         {fields(
           "continuous",

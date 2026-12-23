@@ -45,6 +45,9 @@ function Phone() {
             <i className="wheel" />
             <Target />
             <strong>Hold to move</strong>
+            <small>
+              Joystick <i />
+            </small>
             <div className="zones">
               <span>R</span>
               <span>L</span>
@@ -92,7 +95,7 @@ const faq = [
   ],
   [
     "Why isn’t the cursor moving?",
-    "Tap the large pad to enable motion in Safari, then hold it and turn your wrist. Slide the top wheel to scroll. Run calibration in Settings. If sensor access was denied, review Safari’s site permissions or switch to Trackpad. Windows may block input to elevated apps.",
+    "Tap the large pad to enable motion in Safari, then hold it and turn your wrist. Slide between R and L to scroll. Run calibration in Settings. Turn on Joystick to move the pointer with your thumb without motion access. Windows may block input to elevated apps.",
   ],
 ];
 function App() {

@@ -30,7 +30,7 @@ export function Wheel({
     const dy = e.clientY - d.start;
     if (!d.moved && Math.hypot(dy, e.clientX - d.x) < 5) return;
     d.moved = true;
-    e.currentTarget.style.setProperty("--roll", `${dy % 7}px`);
+    e.currentTarget.style.setProperty("--roll", `${Math.max(-100, Math.min(100, dy * 2))}%`);
     sendWheel(e.clientY - d.last, speed, natural, send);
     d.last = e.clientY;
   }

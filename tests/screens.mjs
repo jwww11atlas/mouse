@@ -152,7 +152,7 @@ try {
   await aim.hover();
   await page.mouse.down();
   await turn();
-  await page.locator(".zones button").first().tap({ force: true });
+  await page.locator(".zones button:not(.wheel)").first().tap({ force: true });
   await wheel.tap();
   await page.mouse.up();
   const moves = () => inputs.filter(([op]) => op === "move").length;
@@ -160,7 +160,7 @@ try {
   assert.ok(count > 0);
   await turn();
   assert.equal(moves(), count);
-  for (const zone of await page.locator(".zones button").all()) {
+  for (const zone of await page.locator(".zones button:not(.wheel)").all()) {
     await zone.hover();
     await page.mouse.down();
     await page.getByText("Moving", { exact: true }).waitFor();
@@ -170,13 +170,71 @@ try {
     assert.ok(moves() > before);
   }
   assert.equal(clicks().length, 2);
-  await page.locator(".zones button").first().tap();
+  await page.locator(".zones button:not(.wheel)").first().tap();
   assert.deepEqual(clicks().at(-1), ["click", "secondary"]);
+  const toggle = page.getByRole("switch", { name: "Joystick" });
+  await aim.hover();
+  await page.mouse.down();
+  await toggle.tap();
+  await page.mouse.up();
+  const stick = page.getByRole("button", { name: "Cursor joystick" });
+  await stick.waitFor();
+  const start = moves();
+  await turn();
+  assert.equal(moves(), start);
+  const pad = await stick.boundingBox();
+  await stick.hover();
+  await page.mouse.down();
+  await turn();
+  assert.equal(moves(), start);
+  await page.mouse.move(pad.x + pad.width * 0.85, pad.y + pad.height / 2);
+  await turn();
+  await page.mouse.up();
+  const end = moves();
+  assert.ok(end > start);
+  assert.ok(
+    inputs
+      .filter(([op]) => op === "move")
+      .slice(start)
+      .every(([, x, y]) => x > 0 && Math.abs(y) <= 1),
+  );
+  await turn();
+  assert.equal(moves(), end);
+  await page.getByRole("button", { name: "Left" }).tap();
+  await toggle.tap();
+  await aim.waitFor();
+  await aim.hover();
+  await page.mouse.down();
+  await turn();
+  await page.mouse.up();
+  assert.ok(moves() > end);
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     for (const name of ["Air Mouse", "Trackpad", "Keyboard", "Media", "Settings"]) {
       await page.locator("nav").getByRole("button", { name }).click();
       await check(page, name, w, h);
+      if (name === "Air Mouse") {
+        await toggle.tap();
+        await check(page, "Joystick", w, h);
+        const [r, l, strip, base, thumb, panel] = await Promise.all(
+          [
+            ".zones [aria-label=Right]",
+            ".zones [aria-label=Left]",
+            ".wheel",
+            ".stick",
+            ".stick span",
+            ".airPanel",
+          ].map((s) => page.locator(s).boundingBox()),
+        );
+        const center = (b) => b.x + b.width / 2;
+        assert.ok(Math.abs(center(strip) - center(panel)) < 1);
+        assert.ok(
+          Math.abs(r.width - l.width) < 1 && Math.abs(center(r) + center(l) - 2 * center(strip)) < 1,
+        );
+        assert.ok(thumb.width > base.width * 0.35 && thumb.height > base.height * 0.35);
+        assert.ok(Math.abs(center(thumb) - center(base)) < 1);
+        await toggle.tap();
+      }
     }
   }
   await page.getByRole("button", { name: "Disconnect" }).click();

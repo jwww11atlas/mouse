@@ -1,4 +1,11 @@
-import { useEffect, useState, useRef, type CSSProperties, type PointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   MousePointer2,
@@ -34,6 +41,7 @@ import { Motion } from "./motion";
 import { biasFor, currentAngle, project, QuickZero } from "./calibration";
 import { Calibrate } from "./Calibrate";
 import { Wheel } from "./Wheel";
+import { Joystick } from "./Joystick";
 import { load, store, media, shortcuts, positions, type Action, type Profile } from "./model";
 import { Pad } from "./gestures";
 import { Settings as Preferences } from "./settings";
@@ -297,7 +305,9 @@ function App() {
     null,
   );
   const [paused, pause] = useState(false);
-  const continuous = sensor && p.continuous && !paused;
+  const [stick, setStick] = useState(false);
+  const permissionTimer = useRef(0);
+  const continuous = !stick && sensor && p.continuous && !paused;
   const aiming = continuous || holding;
   function clearTap() {
     clearTimeout(pendingTap.current?.timer);
@@ -322,7 +332,7 @@ function App() {
     e.currentTarget.setPointerCapture(id);
     const timer = window.setTimeout(() => {
       if (pendingTap.current?.id !== id) return;
-      if (sensor) setAim(id);
+      if (sensor && !stick) setAim(id);
       else clearTap();
     }, 220);
     pendingTap.current = { id, time: e.timeStamp, x: e.clientX, y: e.clientY, timer };
@@ -330,7 +340,7 @@ function App() {
   function zoneMove(e: PointerEvent<HTMLButtonElement>) {
     const tap = pendingTap.current;
     if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) {
-      if (sensor) setAim(e.pointerId);
+      if (sensor && !stick) setAim(e.pointerId);
       else clearTap();
     }
   }
@@ -360,7 +370,8 @@ function App() {
     }
     if (down === false) return;
     if (a === "recenter") {
-      if (air && sensor) zero();
+      if (air && stick) setAim(null);
+      else if (air && sensor) zero();
       else reset();
     } else if (a === "double") {
       send("click", "primary");
@@ -429,11 +440,13 @@ function App() {
       await permission();
       enable(true);
       if (startCalibration) {
+        setStick(false);
         calibrate(true);
         go("Air Mouse");
       }
       const last = stats.current.seen;
-      setTimeout(() => {
+      clearTimeout(permissionTimer.current);
+      permissionTimer.current = window.setTimeout(() => {
         if (stats.current.seen === last) {
           enable(false);
           calibrate(false);
@@ -444,8 +457,8 @@ function App() {
       alert("Motion access unavailable. Allow Motion & Orientation in Safari, or use Trackpad.");
     }
   }
-  useEffect(() => {
-    if (!sensor || !live || (!air && p.gestures.shake === "none")) return;
+  useLayoutEffect(() => {
+    if (stick || !sensor || !live || (!air && p.gestures.shake === "none")) return;
     function onMotion(e: DeviceMotionEvent) {
       if (document.hidden) return;
       const r = e.rotationRate,
@@ -491,7 +504,7 @@ function App() {
     }
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
-  }, [sensor, live, tab, p, calibrating, precise, continuous]);
+  }, [sensor, live, tab, p, calibrating, precise, continuous, stick]);
   const style = {
     "--accent": p.accent,
     "--bg": p.customColors ? p.background : undefined,
@@ -507,52 +520,78 @@ function App() {
   const capture = (e: PointerEvent<HTMLElement>) => e.currentTarget.setPointerCapture(e.pointerId);
   const surface = air ? (
     <div className="airPanel" style={{ minHeight: layout.air }}>
+      {stick ? (
+        <div className="surface aimPad stickPad">
+          <Joystick
+            owner={aimPointer}
+            start={setAim}
+            stop={() => setAim(null)}
+            send={send}
+            speed={Math.min(p.maxSpeed, 1600) * (precise ? p.precision / 100 : 1)}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`surface aimPad ${aiming ? "moving" : ""}`}
+          aria-label={
+            !sensor
+              ? "Enable motion"
+              : p.continuous
+                ? paused
+                  ? "Resume motion"
+                  : "Pause motion"
+                : "Hold to move"
+          }
+          aria-pressed={aiming}
+          onClick={() => {
+            if (!sensor) allow();
+            else if (p.continuous) {
+              setAim(null);
+              pause(!paused);
+            }
+          }}
+          onPointerDown={(e) => {
+            if (!sensor || aimPointer.current !== null || p.continuous) return;
+            capture(e);
+            setAim(e.pointerId);
+          }}
+          onPointerUp={stopAim}
+          onPointerCancel={stopAim}
+          onLostPointerCapture={stopAim}
+        >
+          <Target />
+          <strong>
+            {zeroMessage ||
+              (!sensor
+                ? "Tap to enable motion"
+                : holding
+                  ? "Moving"
+                  : p.continuous
+                    ? paused
+                      ? "Tap to resume"
+                      : "Tap to pause"
+                    : "Hold to move")}
+          </strong>
+        </button>
+      )}
       <button
         type="button"
-        className={`surface aimPad ${aiming ? "moving" : ""}`}
-        aria-label={
-          !sensor
-            ? "Enable motion"
-            : p.continuous
-              ? paused
-                ? "Resume motion"
-                : "Pause motion"
-              : "Hold to move"
-        }
-        aria-pressed={aiming}
+        className="stickSwitch"
+        role="switch"
+        aria-checked={stick}
         onClick={() => {
-          if (!sensor) allow();
-          else if (p.continuous) {
-            setAim(null);
-            pause(!paused);
-          }
+          clearTimeout(permissionTimer.current);
+          setAim(null);
+          setStick(!stick);
         }}
-        onPointerDown={(e) => {
-          if (!sensor || aimPointer.current !== null || p.continuous) return;
-          capture(e);
-          setAim(e.pointerId);
-        }}
-        onPointerUp={stopAim}
-        onPointerCancel={stopAim}
-        onLostPointerCapture={stopAim}
       >
-        <Target />
-        <strong>
-          {zeroMessage ||
-            (!sensor
-              ? "Tap to enable motion"
-              : holding
-                ? "Moving"
-                : p.continuous
-                  ? paused
-                    ? "Tap to resume"
-                    : "Tap to pause"
-                  : "Hold to move")}
-        </strong>
+        Joystick
+        <span aria-hidden="true" />
       </button>
-      <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} aiming={aiming} />
-      <div className={`zones ${p.leftHand ? "reverse" : ""}`}>
-        {["secondary", "primary"].map((key) => (
+      <div className="zones">
+        <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} aiming={aiming} />
+        {(p.leftHand ? ["primary", "secondary"] : ["secondary", "primary"]).map((key) => (
           <button
             type="button"
             key={key}
