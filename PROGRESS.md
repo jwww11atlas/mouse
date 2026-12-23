@@ -7,12 +7,14 @@
 - [x] Tray, dashboard, safety guard, setup wizard, diagnostics and optional startup
 - [x] Public launcher, isolated private PWA and pinned deployment workflows
 - [x] Installation, upgrade, uninstall, troubleshooting, security guide and hardware checklist
-- [x] Type check, frontend lint, Python lint, 8 frontend tests and 24 backend tests
+- [x] Type check, frontend lint, Python lint, 8 frontend tests and 40 backend tests
 - [x] WebKit landing/access and Edge virtual WebAuthn registration, login, WSS, layout and disconnect tests
 - [x] Dependency review, secret scan, Windows packaging and isolated executable smoke verification
 - [x] Installed desktop launched, guard running, loopback listener and unauthenticated HTTP 403 verified
-- [ ] Owner sign-in and private Serve configuration (Tailscale reported NoState)
-- [ ] GitHub authentication and deployment
+- [x] GitHub repository, Windows release and public launcher on the gh-pages branch
+- [x] Guided setup, account detection, private Serve checks, QR retry and single-file Windows distribution
+- [ ] Owner approval of HTTPS certificates and live private Serve verification
+- [ ] Custom workflow publication (additional GitHub workflow permission required)
 - [ ] Physical pairing and motion acceptance
 
 ## Local release notes

@@ -2,25 +2,21 @@
 
 Use an iPhone as a relative air mouse, touchpad, keyboard or media remote for Windows 10/11. The iPhone talks to a per-user Windows tray application through private Tailscale HTTPS. GitHub Pages is optional.
 
-## Windows setup
+## Quick setup
 
-1. Install [Tailscale](https://tailscale.com/download) on Windows and iPhone. Sign in to both with the **same untagged personal account**, enable MFA and device approval, and connect both devices. Use a private tailnet you administer. See [access rules](SECURITY.md) before enabling Serve.
-2. Install from a release by extracting **all** of `AtlasMouse-Windows.zip` into a permanent folder. Run `AtlasMouse\AtlasMouse.exe` without elevation. Keep `_internal` alongside the executable. Alternatively, build from source below. The local installed copy lives at `%LOCALAPPDATA%\Atlas Mouse\app\AtlasMouse.exe`. Run only one copy. Look for Atlas Mouse under hidden tray icons.
-3. In Tailscale's admin console, enable MagicDNS and HTTPS certificates under DNS. Certificate issuance can publish your machine's **DNS name** in certificate transparency logs. Avoid sensitive machine names.
-4. In Atlas Mouse → Setup choose **Confirm identity**. Check both the displayed login and PC hostname. Changing identity removes existing pairings.
-5. In an ordinary PowerShell window check `tailscale serve status` and `tailscale funnel status`. Do not repurpose an existing HTTPS site. Use a dedicated PC hostname/port 443 for Atlas and leave Funnel disabled. If port 443 is unused:
+**[Download Atlas Mouse for Windows](https://github.com/jwww11atlas/mouse/releases/latest/download/AtlasMouse-Windows.exe)** and double-click the file. Keep it in a permanent folder. If Atlas is already installed, open it from Start instead. You don't need a terminal or a controller address.
 
-   ```powershell
-   tailscale serve --bg http://127.0.0.1:8765
-   tailscale serve status
-   ```
+1. **Connect Tailscale.** Install [Tailscale](https://tailscale.com/download) on Windows and iPhone. Sign in on both with the same personal account. In Atlas Mouse → Connect, check the displayed login and PC name before choosing **Use this account**. Changing accounts removes existing pairings.
+2. **Follow the blue button.** Atlas skips completed steps. If prompted, select **Open Tailscale DNS settings** and enable **HTTPS Certificates** in your browser. Leave Atlas open. It checks for the change for ten minutes, then sets up private Tailscale Serve. If certificates were already available, choose **Set up private connection**. Atlas leaves existing sites alone and refuses to start with Funnel enabled.
+3. **Choose Show pairing QR** and scan with iPhone Camera. Approve the phone on Windows, create a passkey and sign in on your phone. Add the private page to your Home Screen. You can skip the public website entirely.
 
-   Follow Tailscale's HTTPS authorization prompt if shown. The displayed HTTPS URL must point at that exact target. Do not share the proxy or expose this port on the LAN. Wait for **Private HTTPS ready** in the dashboard. No Windows firewall rule is needed.
-6. Set a working emergency shortcut in Settings if Ctrl + Alt + F12 is reserved. Apply disconnects current sessions. The dashboard close button minimizes to the tray. **Exit** in the tray stops the receiver. Startup is opt-in.
+Use a private tailnet you administer with MFA, device approval, MagicDNS and [restricted access](SECURITY.md). Certificate issuance may publish your PC's DNS name in certificate transparency logs. Never enable Funnel, open a firewall port, or replace someone else's HTTPS site.
+
+The dashboard close button minimizes to the tray. Open Atlas again to show it. **Exit** in the tray stops the receiver. Startup is opt-in. If Ctrl + Alt + F12 is reserved, choose another F-key in Settings.
 
 ## Pair and control
 
-1. Unlock Windows. From the tray choose **Pair new device**. Scan the QR with iPhone Camera and open it in Safari. Complete pairing within **60 seconds**. An ordinary controller QR contains no pairing secret.
+1. Unlock Windows. For another phone, choose **Pair new device** from the tray. Scan the QR with iPhone Camera and open it in Safari. Complete pairing within **60 seconds**. If it expires, choose **Show new pairing QR**. An ordinary controller QR contains no pairing secret.
 2. Check the requesting Tailscale device name and ID on Windows. Approve only the phone in your hand. On iPhone tap **Create passkey**. Follow Apple's verification prompts; Face ID requires an enrolled face and enabled passkey support. The OS can offer a device passcode instead. If the timer expires, request a new QR.
 3. In Safari on the **private** HTTPS controller, tap Share → Add to Home Screen → Open as Web App if offered → Add. Open that icon, tap **Sign in**, and verify the passkey. Safari and Home Screen storage can be separate. Use the installed app for your preferred profiles.
 4. Tap **Enable motion**, grant Motion & Orientation, then open Settings → **Calibrate air mouse**. Use the same screen orientation throughout. Hold the phone screen up, top toward the screen. Stay still, then rotate left and right and tilt up and down. Test speed over an empty desktop. Save. Recalibrate if you change posture. Recenter clears accumulated filter state; it doesn't warp the Windows cursor.
@@ -52,7 +48,7 @@ Set-Location .\mouse
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-`setup.ps1 -DependenciesOnly` installs pinned Python and npm packages plus Playwright WebKit. `build.ps1` checks code, runs tests and audits, builds the frontends, creates the PyInstaller folder and zip, launches a private verification instance, then installs and launches the verified build. `build.ps1 -PackageOnly` skips installation. `start.ps1` opens an installed copy. `uninstall.ps1` preserves DPAPI settings unless passed `-RemoveSettings`. For a portable install, disable startup, exit and delete its extracted directory. If Atlas exclusively owns Serve on port 443, disable that mapping with `tailscale serve --https=443 off`. Do not reset other Serve mappings.
+`setup.ps1 -DependenciesOnly` installs pinned Python and npm packages plus Playwright WebKit. `build.ps1` checks code, runs tests and audits, builds the frontends, creates the portable executable and folder zip, smoke-tests both, then installs and launches the verified folder build. `build.ps1 -PackageOnly` skips installation. `start.ps1` opens an installed copy. `uninstall.ps1` preserves DPAPI settings unless passed `-RemoveSettings`. For a portable install, disable startup, exit and delete the downloaded executable or extracted directory. If Atlas exclusively owns Serve on port 443, disable that mapping with `tailscale serve --https=443 off`. Do not reset other Serve mappings.
 
 ```powershell
 npm.cmd run check
@@ -78,7 +74,7 @@ gh api user --jq .login
 .\scripts\publish.ps1
 ```
 
-The initial publisher requires a clean `main`, no remote, the reviewed Windows zip and an unused `mouse` repository name. It checks owned repositories, scans Git history, creates a **public** repo, pushes without force, enables workflow Pages, dispatches `pages.yml`, and publishes the Windows zip as `v1.0.0`. It stops if a repository exists. If an existing repo or a partial publish is found, review `git remote -v`, `gh repo view`, Pages settings and release history first. Never force-push. For a verified matching repository, use a normal reviewed push and choose Settings → Pages → Source → GitHub Actions, then `gh workflow run pages.yml --ref main` and `gh run list --workflow pages.yml`. Publish a new reviewed zip with a fresh version tag.
+For new repositories only: the initial publisher requires a clean `main`, no remote, reviewed Windows artifacts, workflow permission and an unused `mouse` repository name. It stops if a repository exists. This project's live Pages site uses the `gh-pages` branch, with only the contents of `apps/landing/dist`. The optional custom workflow files remain local until GitHub grants workflow access. Never force-push or put the controller bundle on Pages.
 
 Only `apps/landing/dist` is uploaded to Pages at `https://<username>.github.io/mouse/`. Configure the private URL using the sliders button in your iPhone browser. It accepts only a bare HTTPS Tailscale DNS origin. The public site is not required for pairing, authentication, or use.
 

@@ -18,6 +18,6 @@ Run-Checked git remote add origin "https://github.com/$repo.git"
 Run-Checked git push -u origin main
 Run-Checked gh api --method POST "repos/$repo/pages" -f build_type=workflow
 Run-Checked gh workflow run pages.yml --repo $repo --ref main
-Run-Checked gh release create v1.0.0 dist/AtlasMouse-Windows.zip --repo $repo --target main --title 'Atlas Mouse 1.0.0' --generate-notes
+Run-Checked gh release create v1.1.0 dist/AtlasMouse-Windows.exe dist/AtlasMouse-Windows.zip --repo $repo --target main --title 'Atlas Mouse 1.1.0' --generate-notes
 Write-Host "https://github.com/$repo"
 Write-Host "https://$account.github.io/mouse/"

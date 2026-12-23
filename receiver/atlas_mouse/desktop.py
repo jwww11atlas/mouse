@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -19,13 +18,13 @@ import win32event
 from PIL import Image, ImageDraw, ImageTk
 
 from .server import MEDIA, SHORT, Gate, create
+from .setup import DNS_SETTINGS, DOWNLOAD, MESSAGES, configure, inspect_network
 from .windows import Windows, safety
 
 BASE = Path(os.environ["LOCALAPPDATA"]) / "Atlas Mouse"
 FILE = BASE / "settings.dpapi"
 TS = Path(os.environ["ProgramFiles"]) / "Tailscale" / "tailscale.exe"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
-TARGET = "http://127.0.0.1:8765"
 NAME = "Atlas Mouse"
 
 
@@ -40,43 +39,67 @@ def ts(*args):
     )
 
 
+def enable_serve(*args):
+    subprocess.run(
+        [str(TS), *args],
+        check=True,
+        timeout=20,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
 def network(g, state, stop):
     while not stop.is_set():
+        state["refresh"].clear()
+        account = None
+        peers, names = {}, {}
+        with g.lock:
+            expected = (g.cfg["host"], g.cfg["login"])
         try:
-            s = ts("status")
-            if s["BackendState"] != "Running":
-                raise ValueError("Sign in to Tailscale")
-            host = s["Self"]["DNSName"].lower().rstrip(".")
-            login = s["User"][str(s["Self"]["UserID"])]["LoginName"]
-            if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", host) or not login:
-                raise ValueError("Enable MagicDNS and use an untagged account")
-            state["suggest"] = (host, login)
-            if (host, login) != (g.cfg["host"], g.cfg["login"]):
-                raise ValueError("Confirm the Tailscale identity below")
-            serve = ts("serve", "status")
-            if any((serve.get("AllowFunnel") or {}).values()):
-                raise ValueError("Disable Funnel before continuing")
-            handlers = (serve.get("Web") or {}).get(host + ":443", {}).get("Handlers", {})
-            if handlers != {"/": {"Proxy": TARGET}}:
-                raise ValueError("Configure a dedicated HTTPS Serve listener")
-            peers = {}
-            names = {}
-            for p in (s.get("Peer") or {}).values():
+            step, account, s = inspect_network(ts, expected)
+            with g.lock:
+                requested = state.get("request")
+                if requested and (
+                    account != requested
+                    or step not in ("free", "certificates")
+                    or g.paused
+                    or g.now() > state["deadline"]
+                ):
+                    state["request"] = requested = None
+                if (
+                    requested
+                    and step == "free"
+                    and state["server"].started
+                    and state["unlocked"]
+                    and state["hot"]
+                    and state["monitor"].is_alive()
+                    and g.io.guard.poll() is None
+                ):
+                    state.update(step="working", request=None)
+                elif requested and step == "certificates":
+                    step = "waiting"
+                elif step == "free" and state.get("failed"):
+                    step = "failed"
+                else:
+                    requested = None
+            if requested and step == "free" and not stop.is_set():
+                try:
+                    step = configure(ts, enable_serve, expected)
+                    if step == "free":
+                        step = "failed"
+                except (OSError, subprocess.SubprocessError):
+                    step = "failed"
+                state["failed"] = step == "failed"
+            if step == "ready":
+                state["failed"] = False
+            for p in (s.get("Peer") or {}).values() if step == "ready" else ():
                 if p["UserID"] == s["Self"]["UserID"] and not p.get("Tags") and p.get("ID"):
                     names[p["ID"]] = p["HostName"]
                     for ip in p["TailscaleIPs"]:
                         peers[ip] = p["ID"]
-            with g.lock:
-                g.peers = peers
-                state.update(names=names, network="Private HTTPS ready")
-                if (
-                    state["hot"]
-                    and state["unlocked"]
-                    and state["server"].started
-                    and state["monitor"].is_alive()
-                    and g.io.guard.poll() is None
-                ):
-                    g.online_until = g.now() + 10
         except (
             OSError,
             subprocess.SubprocessError,
@@ -85,12 +108,29 @@ def network(g, state, stop):
             ValueError,
             AttributeError,
         ) as e:
-            state["network"] = (
-                str(e) if type(e) is ValueError else "Check Tailscale installation and login"
+            step = "install" if not TS.is_file() else "dns" if type(e) is ValueError else "error"
+        with g.lock:
+            if expected != (g.cfg["host"], g.cfg["login"]):
+                continue
+            g.peers = peers
+            state.update(
+                names=names,
+                step=step,
+                suggest=account,
+                network="Private HTTPS ready" if step == "ready" else MESSAGES[step][0],
             )
-            with g.lock:
+            if (
+                step == "ready"
+                and state["hot"]
+                and state["unlocked"]
+                and state["server"].started
+                and state["monitor"].is_alive()
+                and g.io.guard.poll() is None
+            ):
+                g.online_until = g.now() + 10
+            else:
                 g.online_until = 0
-        stop.wait(3)
+        state["refresh"].wait(3)
 
 
 def icon(color):
@@ -111,8 +151,13 @@ def main():
     if win32api.GetLastError() == 183:
         if verify:
             raise SystemExit(3)
-        messagebox.showinfo(NAME, "Already running. Open Atlas Mouse from the system tray.")
+        try:
+            event = win32event.OpenEvent(2, False, "Local\\AtlasMouseShow")
+            win32event.SetEvent(event)
+        except win32api.error:
+            messagebox.showinfo(NAME, "Already running. Open Atlas Mouse from the system tray.")
         return
+    show_event = win32event.CreateEvent(None, False, False, None if verify else "Local\\AtlasMouseShow")
     stop_event = win32event.CreateEvent(None, False, False, None if verify else "Local\\AtlasMouseStop")
     BASE.mkdir(exist_ok=True)
     cfg = {
@@ -169,6 +214,8 @@ def main():
         )
     )
     state = {
+        "refresh": threading.Event(),
+        "step": "check",
         "server": server,
         "network": "Checking Tailscale…",
         "names": {},
@@ -189,7 +236,11 @@ def main():
         run(network, g, state, stop)
     frame = ttk.Frame(root, padding=16)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text=NAME, font=("Segoe UI", 20, "bold")).pack(anchor="w")
+    logo = ImageTk.PhotoImage(icon("#267bff").resize((36, 36), Image.Resampling.LANCZOS))
+    root.iconphoto(True, logo)
+    ttk.Label(frame, text="  " + NAME, image=logo, compound="left", font=("Segoe UI", 19, "bold")).pack(
+        anchor="w"
+    )
     status = ttk.Label(frame, wraplength=520)
     status.pack(anchor="w", pady=6)
 
@@ -206,7 +257,9 @@ def main():
     def pause():
         with g.lock:
             g.paused = not g.paused
+            state["request"] = None
             g.disconnect()
+            state["refresh"].set()
 
     def keyboard():
         with g.lock:
@@ -219,31 +272,48 @@ def main():
 
     def pair():
         show()
+        if not g.ready():
+            state["refresh"].set()
+            return
         try:
             g.begin()
+            state.update(pairing=True, expired=False, before_pair=len(cfg["devices"]))
         except ValueError:
-            messagebox.showwarning(
-                NAME, "Complete setup, check the emergency hotkey and resume input first."
-            )
+            state["refresh"].set()
 
     bar = row(frame)
     pausebtn = btn(bar, "Pause input", pause)
-    btn(bar, "Disconnect all devices", g.disconnect)
-    btn(bar, "Pair new device", pair)
+    disconnectbtn = btn(bar, "Disconnect all devices", g.disconnect)
+    pairbtn = btn(bar, "Pair new device", pair)
     tabs = ttk.Notebook(frame)
     tabs.pack(fill="both", expand=True, pady=8)
-    home, devices, prefs, logs, wizard = [ttk.Frame(tabs, padding=10) for _ in range(5)]
+    home, devices, prefs, logs = [ttk.Frame(tabs, padding=14) for _ in range(4)]
     for tab, label in zip(
-        (home, devices, prefs, logs, wizard),
-        ("Controller", "Devices", "Settings", "Diagnostics", "Setup"),
+        (home, devices, prefs, logs),
+        ("Connect", "Devices", "Settings", "Diagnostics"),
     ):
         tabs.add(tab, text=label)
     address = tk.StringVar()
-    ttk.Entry(home, textvariable=address, state="readonly", width=55).pack(fill="x")
+    progress = ttk.Label(home, foreground="#215cae", font=("Segoe UI", 10, "bold"))
+    progress.pack(anchor="w", pady=(4, 6))
+    heading = ttk.Label(home, wraplength=460, font=("Segoe UI", 16, "bold"))
+    heading.pack(anchor="w")
+    caption = ttk.Label(home, wraplength=450, justify="left")
+    caption.pack(anchor="w", pady=(6, 14))
     qr = ttk.Label(home)
-    qr.pack(pady=6)
-    caption = ttk.Label(home, wraplength=490)
-    caption.pack()
+    linkbar = ttk.Frame(home)
+    ttk.Entry(linkbar, textvariable=address, state="readonly", width=40).pack(
+        side="left", fill="x", expand=True
+    )
+
+    def copy_url():
+        if address.get() and g.ready():
+            root.clipboard_clear()
+            root.clipboard_append(address.get())
+            copybtn.config(text="Copied")
+            root.after(1800, lambda: copybtn.config(text="Copy link"))
+
+    copybtn = btn(linkbar, "Copy link", copy_url)
 
     def approve():
         with g.lock:
@@ -251,8 +321,6 @@ def main():
             if p and p["node"] and p is state.get("displayed") and g.now() < p["until"]:
                 p["approved"] = True
 
-    approvebtn = ttk.Button(home, text="Approve this phone", command=approve)
-    approvebtn.pack(pady=6)
     listing = tk.Listbox(devices, width=58)
     listing.pack(fill="x")
 
@@ -316,47 +384,181 @@ def main():
     btn(row(prefs), "Apply and disconnect", apply)
     events = tk.Listbox(logs, width=55, height=16)
     events.pack(fill="both", expand=True)
-    steps = [
-        "Install Tailscale for Windows and iPhone. Sign in to the same personal account on both devices. Connect both. Enable MagicDNS and HTTPS in Tailscale DNS settings.",
-        "Confirm your account below. Reserve HTTPS port 443 on this PC for Atlas Mouse. Check tailscale serve status first. If unused, run the command below in PowerShell. Never enable Funnel.",
-        "Wait for Private HTTPS ready. Select Pair new device, scan the QR with Camera and check the device name before approving here. Create a passkey with Face ID within 60 seconds.",
-        "Open the private page in Safari. Share → Add to Home Screen. Launch it and sign in with your passkey. Tap Enable motion and allow sensor access.",
-        "Choose Settings → Calibrate. Test movement on an empty desktop. Press Ctrl + Alt + F12 (or your chosen key) to pause immediately.",
-    ]
-    step = tk.IntVar()
-    guide = ttk.Label(wizard, wraplength=460, justify="left")
-    guide.pack(anchor="w", pady=14)
 
-    def advance(n):
-        step.set(max(0, min(len(steps) - 1, step.get() + n)))
-        guide.config(text=f"{step.get() + 1} / {len(steps)}\n\n{steps[step.get()]}")
-
-    advance(0)
-    r = row(wizard)
-    btn(r, "Back", lambda: advance(-1))
-    btn(r, "Next", lambda: advance(1))
-
-    def confirm():
-        if "suggest" not in state:
-            return messagebox.showinfo(NAME, "Sign in to Tailscale first.")
-        host, login = state["suggest"]
-        if messagebox.askyesno(
-            NAME, f"Trust only {login} on {host}?\nChanging identity resets pairings."
-        ):
+    def next_action():
+        action = state.get("action")
+        if action == "install":
+            os.startfile(DOWNLOAD)
+        elif action in ("signin", "error"):
+            client = TS.with_name("tailscale-ipn.exe")
+            os.startfile(str(client) if client.is_file() else DOWNLOAD)
+        elif action == "identity":
+            account = state.get("display_account")
+            if not account:
+                return
+            if cfg["devices"] and not messagebox.askyesno(
+                NAME, "Changing accounts removes existing pairings. Continue?"
+            ):
+                return
             with g.lock:
+                if account != state.get("suggest") or state["step"] != "identity":
+                    return
                 g.disconnect()
-                if (cfg["host"], cfg["login"]) != (host, login):
-                    cfg.update(host=host, login=login, devices={})
-                save()
+                previous = cfg.copy()
+                cfg.update(host=account[0], login=account[1], devices={})
+                try:
+                    save()
+                except (OSError, win32api.error):
+                    cfg.update(previous)
+                    messagebox.showerror(
+                        NAME, "Could not save this account. Check your Windows profile."
+                    )
+                    return
+                state.update(step="check", request=None, failed=False)
+        elif action in ("certificates", "waiting", "free", "failed"):
+            with g.lock:
+                if state["step"] != action or g.paused:
+                    return
+                state.update(request=(cfg["host"], cfg["login"]), deadline=g.now() + 600, failed=False)
+            if action in ("certificates", "waiting"):
+                os.startfile(DNS_SETTINGS)
+        elif action == "dns":
+            os.startfile(DNS_SETTINGS)
+        elif action == "hotkey":
+            show(2)
+        elif action == "paused" and g.paused:
+            pause()
+        elif action in ("ready", "expired"):
+            pair()
+        elif action == "approve":
+            approve()
+        state["refresh"].set()
 
-    btn(r, "Confirm identity", confirm)
-    serve_command = tk.StringVar(value="tailscale serve --bg " + TARGET)
-    ttk.Entry(wizard, textvariable=serve_command, state="readonly", width=56).pack(fill="x", pady=12)
+    def cancel_setup():
+        with g.lock:
+            state.update(pairing=False, expired=False, request=None)
+            g.pair = None
+            state["refresh"].set()
+
+    primary = tk.Button(
+        home,
+        command=next_action,
+        bg="#1262cc",
+        fg="white",
+        activebackground="#104fa2",
+        activeforeground="white",
+        relief="flat",
+        cursor="hand2",
+        font=("Segoe UI", 11, "bold"),
+        padx=16,
+        pady=9,
+    )
+    cancel = ttk.Button(home, text="Cancel", command=cancel_setup)
+
+    def render_setup(p, node):
+        step = state["step"]
+        if g.paused:
+            step = "paused"
+        elif not state["hot"]:
+            step = "hotkey"
+        elif not worker.is_alive() or not monitor.is_alive() or g.io.guard.poll() is not None:
+            step = "blocked"
+        elif step == "ready" and not g.ready():
+            step = "check"
+        if state.get("pairing") and not p:
+            state.update(pairing=False, expired=len(cfg["devices"]) == state.get("before_pair"))
+        if step == "ready" and not p:
+            if state.get("expired"):
+                step = "expired"
+            elif cfg["devices"]:
+                step = "done"
+        title, body, label = MESSAGES[step]
+        phase = 1 if step in ("check", "install", "error", "signin", "identity", "dns") else 2
+        action = step
+        code = ""
+        if step == "identity" and state.get("suggest"):
+            host, login = state["suggest"]
+            body += f"\n\n{login}\n{host}"
+        if step == "certificates":
+            body += " Atlas will set up private Serve after you enable HTTPS."
+        if step in ("ready", "done", "expired"):
+            phase = 3
+        if step == "done":
+            code = address.get()
+            label = ""
+            if node:
+                title = "You’re connected"
+                body = "Hold the blue area and turn your wrist. For fine tuning, open Settings → Calibrate air mouse on your phone."
+                if not state.get("show_link"):
+                    code = ""
+        if p and step == "ready":
+            remaining = max(0, int(p["until"] - g.now() + 0.99))
+            if p["approved"]:
+                title, body, label = (
+                    "Create your passkey",
+                    "Tap Create passkey on your iPhone, then follow the Face ID prompt.",
+                    "",
+                )
+            elif p["node"]:
+                phone = state["names"].get(p["node"], "Unknown device")
+                title, body, label = (
+                    "Is this your iPhone?",
+                    f"{phone} · {p['node']}\nOnly approve the phone you just scanned with.",
+                    "Approve this phone",
+                )
+                action = "approve"
+            else:
+                title, body, label = (
+                    "Scan with iPhone Camera",
+                    "Tap the link that appears. Keep this window open to approve your phone.",
+                    "",
+                )
+                code = address.get() + "#pair=" + p["secret"]
+            body += f"\nCode expires in {remaining} seconds."
+        progress.config(
+            text="Connected"
+            if node
+            else f"Step {phase} of 3   ·   " + ["Tailscale", "Private connection", "iPhone"][phase - 1]
+        )
+        heading.config(text=title)
+        caption.config(text=body)
+        state.update(displayed=p, action=action, display_account=state.get("suggest"))
+        if code != state.get("qr"):
+            state["qr"] = code
+            if code:
+                qr.image = ImageTk.PhotoImage(
+                    qrcode.make(code).get_image().resize((228, 228), Image.Resampling.NEAREST)
+                )
+                qr.config(image=qr.image)
+            else:
+                qr.config(image="")
+                qr.image = None
+        visibility = (bool(code), label, step == "waiting" or bool(p), step == "done")
+        if visibility != state.get("visibility"):
+            state["visibility"] = visibility
+            for widget in (qr, primary, cancel, linkbar):
+                widget.pack_forget()
+            if code:
+                qr.pack(pady=(0, 8))
+            if label:
+                primary.config(text=label)
+                primary.pack(fill="x")
+            if step == "waiting" or p:
+                cancel.pack(pady=6)
+            if step == "done":
+                linkbar.pack(fill="x", pady=6)
+        pairbtn.config(state="normal" if g.ready() and not p else "disabled")
+        disconnectbtn.config(state="normal" if g.session or p else "disabled")
+
+    def show_controller():
+        state["show_link"] = True
+        show()
 
     def exit_app():
         g.paused = True
         g.disconnect()
         stop.set()
+        state["refresh"].set()
         server.should_exit = True
         root.quit()
 
@@ -375,7 +577,7 @@ def main():
             item("Atlas Mouse · Open dashboard", show, default=True),
             item(lambda _: state["status"], show),
             item("Pair new device", pair),
-            item("Show controller QR code", show),
+            item("Show controller QR code", show_controller),
             item("Manage paired devices", lambda: show(1)),
             item("Pause remote input", pause, checked=lambda _: g.paused),
             item("Enable keyboard", keyboard, checked=lambda _: g.keyboard),
@@ -389,6 +591,8 @@ def main():
     tray.run_detached()
 
     def update():
+        if win32event.WaitForSingleObject(show_event, 0) == 0:
+            show()
         if win32event.WaitForSingleObject(stop_event, 0) == 0:
             exit_app()
             return
@@ -421,38 +625,24 @@ def main():
                 g.notice = False
                 tray.notify(text, NAME)
             status.config(
-                text=f"{text}   ·   Ctrl + Alt + F{cfg['hotkey']}   ·   {g.latency if node else '—'} ms\nTailscale: {state['network']}"
+                text=(
+                    f"{text}   ·   {g.latency} ms"
+                    if node
+                    else "Paused"
+                    if g.paused
+                    else "Private HTTPS ready"
+                    if g.ready()
+                    else "Setup"
+                )
+                + f"    ·    Pause: Ctrl + Alt + F{cfg['hotkey']}"
             )
             kb.config(text="Disable keyboard" if g.keyboard else "Enable keyboard")
             pausebtn.config(text="Resume input" if g.paused else "Pause input")
             p = g.pair
             url = "https://" + cfg["host"] + "/" if cfg["host"] else ""
-            data = url + ("#pair=" + p["secret"] if p and not p["node"] else "")
-            if data != state.get("qr"):
-                state["qr"] = data
+            if address.get() != url:
                 address.set(url)
-                if data:
-                    qr.image = ImageTk.PhotoImage(
-                        qrcode.make(data).get_image().resize((250, 250), Image.Resampling.NEAREST)
-                    )
-                    qr.config(image=qr.image)
-            state["displayed"] = p
-            approvebtn.config(state="normal" if p and p["node"] and not p["approved"] else "disabled")
-            caption.config(
-                text=(
-                    "Approve only your phone: "
-                    + names.get(p["node"], str(p["node"]))
-                    + " · "
-                    + p["node"]
-                    if p and p["node"] and not p["approved"]
-                    else "Create your passkey on iPhone"
-                    if p and p["approved"]
-                    else "Scan to pair"
-                    if p
-                    else "Open on a paired phone"
-                )
-                + (f" · {max(0, int(p['until'] - g.now()))} s" if p else "")
-            )
+            render_setup(p, node)
             ids = list(cfg["devices"])
             rows = [f"{names.get(n, 'Offline')}  ·  {n}" for n in ids]
             if rows != state.get("rows"):
@@ -474,8 +664,8 @@ def main():
     if verify:
         root.withdraw()
         root.after(2400, exit_app)
-    elif not cfg["host"]:
-        show(4)
+    elif not cfg["devices"]:
+        show()
     elif "--tray" in sys.argv:
         root.withdraw()
     root.after(400, update)

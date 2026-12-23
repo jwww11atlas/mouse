@@ -77,7 +77,7 @@ function Phone() {
 const faq = [
   [
     "How do I install the receiver?",
-    "Download the Windows release, extract the entire zip and run AtlasMouse.exe on Windows 10 or 11. Keep its _internal folder next to it. For a source install, run setup.ps1 from the repository. Open the tray icon to return to setup.",
+    "Download the Windows receiver and run AtlasMouse-Windows.exe on Windows 10 or 11. Keep the file in a permanent folder. Open it again anytime to return to the Connect screen.",
   ],
   [
     "Who can control my computer?",
@@ -122,7 +122,7 @@ function App() {
         <nav>
           <a href="#setup">Setup</a>
           <a href="#help">Help</a>
-          <a className="download" href={`${repo}/releases/latest`}>
+          <a className="download" href={`${repo}/releases/latest/download/AtlasMouse-Windows.exe`}>
             <Download size={17} /> Windows receiver
           </a>
         </nav>
@@ -163,18 +163,18 @@ function App() {
           {[
             [
               Monitor,
-              "Install the receiver",
-              "Run Atlas Mouse on Windows. Follow Setup in the tray dashboard.",
+              "Open Atlas Mouse",
+              "Download the Windows receiver and double-click it. No installer or commands needed.",
             ],
             [
               Smartphone,
               "Connect with Tailscale",
-              "Sign in on both devices. Enable private HTTPS with Tailscale Serve.",
+              "Sign in on both devices. Follow the blue button on your PC to set up private HTTPS.",
             ],
             [
               ScanLine,
               "Pair your iPhone",
-              "Select Pair new device, scan the QR code and approve the phone on your PC.",
+              "Choose Show pairing QR, scan with Camera, then approve your iPhone on the PC.",
             ],
           ].map(([Icon, title, text]) => (
             <article key={String(title)}>
@@ -222,8 +222,12 @@ function App() {
             location.assign(next);
           }}
         >
-          <h2>Private controller</h2>
-          <p>Copy the address from your Windows dashboard. It stays in this browser.</p>
+          <h2>Connect your iPhone</h2>
+          <p>
+            First time? Open Atlas Mouse on Windows, choose Show pairing QR and scan it with Camera. You
+            don’t need to type an address.
+          </p>
+          <p>Already paired? Save your private address here for quick access from this browser.</p>
           <label>
             Controller URL
             <input

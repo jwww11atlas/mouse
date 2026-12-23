@@ -65,6 +65,7 @@ function Access() {
       : "Sign in with your passkey to control this PC.",
   );
   const [busy, wait] = useState(pairing);
+  const [paired, setPaired] = useState(false);
   useEffect(() => {
     if (pairing)
       claim()
@@ -84,7 +85,8 @@ function Access() {
       if (options) {
         await register(options);
         offer(undefined);
-        say("Paired. Sign in to start controlling Windows.");
+        setPaired(true);
+        say("Your iPhone is paired. Sign in to start controlling Windows.");
       } else {
         await login();
         link.retry = true;
@@ -106,7 +108,13 @@ function Access() {
         <ShieldCheck />
         {busy ? "Waiting…" : options ? "Create passkey" : "Sign in"}
       </button>
-      <small>First time? Choose Pair new device in the Atlas Mouse tray menu.</small>
+      <small>
+        {paired
+          ? "For one-tap access next time, tap Share → Add to Home Screen in Safari."
+          : pairing
+            ? "Keep the Connect window open on your PC."
+            : "First time? Choose Show pairing QR in Atlas Mouse on Windows."}
+      </small>
     </section>
   );
 }
