@@ -1,0 +1,13 @@
+.venv/
+node_modules/
+dist/
+build/
+*.spec
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+*.log
+*.pem
+*.key
+.tools/

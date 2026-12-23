@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+pythonpath = ["receiver"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 105

@@ -1,0 +1,10 @@
+{
+  "linter": {
+    "rules": {
+      "suspicious": { "noArrayIndexKey": "warn" },
+      "correctness": { "useExhaustiveDependencies": "warn" },
+      "a11y": { "useButtonType": "warn" }
+    }
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 105 }
+}

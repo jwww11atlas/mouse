@@ -1,0 +1,15 @@
+# Physical acceptance checklist
+
+Use an empty Windows desktop and a disposable text document. Never test against an administrative window or enter sensitive text.
+
+- [ ] Confirm `Get-NetTCPConnection -LocalPort 8765 -State Listen` shows only `127.0.0.1`. Verify HTTPS via Serve, no Funnel, no extra grant, and no access from a second unauthorized node or outside Tailscale.
+- [ ] Verify the normal QR cannot pair an unknown device. Scan a pairing QR, wait over 60 seconds and confirm failure. Request a fresh QR; verify Windows approval, Face ID registration and a separate sign-in. Retry the spent link. Check Safari history after navigation.
+- [ ] Install the private Home Screen app. Confirm Face ID sign-in there and motion permission from a tap. Test denial and Trackpad fallback. Confirm another Apple device with synced passkeys cannot authenticate from a different Tailscale node.
+- [ ] Calibrate in portrait and landscape. Move left/right and up/down independently; check sign, cross-axis drift, low-speed precision and stationary jitter for 30 seconds. Record sensor Hz and RTT from diagnostics. Compare continuous and hold-to-move, inversion, max speed, precision and re-centering.
+- [ ] Measure pointer latency using high-frame-rate video of the phone and PC in the same shot. Count frames from first movement to cursor response, repeat at least 20 times, and report median and worst case. Compare direct Wi-Fi and a relay. The targets of 60 Hz and under 30 ms are not guaranteed by a browser, the network or the OS.
+- [ ] Verify tap, double click, two-finger right click, horizontal and vertical scrolling, natural direction, drag, scroll strip, inertia, all three dedicated buttons, three-finger swipes and opt-in shake. Try switching modes while holding a button.
+- [ ] Confirm keyboard starts disabled. Enable locally, type composed text and emoji, repeat Backspace, test Tab/Enter/arrows, allowed modifiers, F-keys and editing shortcuts. Disable individual shortcuts on Windows and confirm the controls become unavailable. Confirm no clipboard content moves automatically.
+- [ ] Test Core Audio volume and media keys, browser history controls and F11 in compatible applications. Test dark/light/OLED, large text, focus mode, Home Screen safe areas, wake lock and fallback.
+- [ ] Import/export a profile, reload and check persistence. Verify layout locking, snapping, independent orientation layouts, overlap prevention, reset and malformed import rejection.
+- [ ] Disconnect Wi-Fi mid-drag. Confirm release within the watchdog interval. Reopen within the valid session, then after the idle deadline. Verify that hidden tabs stop motion. Repeat with Windows lock/unlock and confirm fresh sign-in.
+- [ ] Check the tray notification and connected device name. Use emergency pause, resume, disconnect, revoke and reset. Try an unavailable hotkey and select an alternative. Test optional startup, clean exit, update and uninstall. Confirm security events never contain typed text or motion data.
