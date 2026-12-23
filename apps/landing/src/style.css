@@ -238,7 +238,7 @@ small {
   display: flex;
   position: absolute;
   inset: auto 0 0;
-  height: 39%;
+  height: 35%;
   gap: 20%;
   border-top: 1px solid #274a78;
 }
@@ -252,7 +252,7 @@ small {
   position: absolute;
   bottom: 0;
   width: 20%;
-  height: 39%;
+  height: 35%;
   display: grid;
   place-items: center;
   border-inline: 1px solid #274a78;

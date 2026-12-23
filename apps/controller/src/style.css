@@ -227,7 +227,7 @@ section {
   color: var(--muted);
 }
 .airPanel {
-  --row: max(44px, 39cqh);
+  --row: max(44px, 35cqh);
   --strip: clamp(60px, 20%, 88px);
   flex: 1;
   position: relative;
@@ -294,7 +294,7 @@ section {
   justify-content: center;
   align-items: center;
   width: 4px;
-  height: min(65%, 80px);
+  height: min(65%, 72px);
   border-radius: 6px;
   background: color-mix(in srgb, var(--muted) 23%, transparent);
 }

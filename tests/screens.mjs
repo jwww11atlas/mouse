@@ -245,6 +245,8 @@ try {
       if (name === "Air Mouse") {
         const pad = await page.locator(".airPanel").boundingBox();
         const row = await page.locator(".zones").boundingBox();
+        const rowHeight = Math.max(44, pad.height * 0.35);
+        assert.ok(Math.abs(row.height - rowHeight) < 2);
         const label = await page.locator(".aimPad strong").boundingBox();
         assert.ok(Math.abs(row.y + row.height - pad.y - pad.height) < 2);
         if (label) assert.ok(label.y + label.height <= row.y);
@@ -264,7 +266,9 @@ try {
         const center = (b) => b.x + b.width / 2;
         assert.ok(Math.abs(center(strip) - center(panel)) < 1);
         assert.ok(center(l) < center(strip) && center(strip) < center(r));
-        assert.ok(l.height > panel.height * 0.37 && r.height === l.height);
+        for (const control of [l, strip, r]) {
+          assert.ok(Math.abs(control.height - rowHeight) < 2);
+        }
         assert.ok(base.y + base.height <= l.y);
         assert.ok(Math.abs(l.y + l.height - panel.y - panel.height) < 2);
         assert.ok(Math.abs(strip.y - l.y) < 1 && Math.abs(r.y - l.y) < 1);
