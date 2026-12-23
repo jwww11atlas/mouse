@@ -30,25 +30,21 @@ import {
 } from "lucide-react";
 import { Brand, Target } from "../../../packages/shared/Brand";
 import { claim, register, pairing, login, Link } from "./link";
-import { Motion, axes, detectOrder } from "./motion";
+import { Motion } from "./motion";
+import { biasFor, currentAngle, project, QuickZero } from "./calibration";
+import { Calibrate } from "./Calibrate";
+import { Handset } from "./Handset";
 import { load, store, media, shortcuts, positions, type Action, type Profile } from "./model";
 import { Pad } from "./gestures";
 import { Settings as Preferences } from "./settings";
 import "./style.css";
+import "./handset.css";
 const link = new Link(),
   motion = new Motion();
 const { send } = link;
 const tabs = { "Air Mouse": MousePointer2, Trackpad: Touchpad, Keyboard, Media: Music, Settings };
 type Tab = keyof typeof tabs;
 const icon = { Pointer, Target: Crosshair, Hand, Star, Music, Play, Mouse, Focus };
-const steps = [
-  "Hold your phone like a remote, screen up, pointing toward the monitor.",
-  "Stay still for two seconds.",
-  "Turn left and right.",
-  "Tilt up and down.",
-  "Test the cursor and tune sensitivity.",
-  "Save your calibration?",
-];
 const landscape = matchMedia("(orientation: landscape)");
 async function permission() {
   if (typeof DeviceMotionEvent === "undefined") throw Error();
@@ -271,28 +267,50 @@ function App() {
     [sensor, enable] = useState(false);
   const [holding, hold] = useState(false),
     [precise, fine] = useState(false),
-    [step, stage] = useState(-1);
+    [calibrating, calibrate] = useState(false);
   const [, refresh] = useState(0),
     [wide, rotate] = useState(landscape.matches);
   const layout = wide ? p.landscape : p.portrait;
   const air = tab === "Air Mouse",
     live = link.online,
     control = air || tab === "Trackpad";
-  const samples = useRef<number[][]>([]),
-    stats = useRef({ hz: 0, last: 0, shake: 0, seen: 0 });
-  const draft = useRef(p),
-    scroll = useRef(0),
-    baseline = useRef([0, 0, 0]);
+  const stats = useRef({ hz: 0, last: 0, shake: 0, seen: 0, angle: 0 });
+  const scroll = useRef(0);
+  const quick = useRef<QuickZero | null>(null);
+  const [zeroMessage, setZeroMessage] = useState("");
+  const zeroTimer = useRef(0);
+  function endZero(message = "") {
+    quick.current = null;
+    clearTimeout(zeroTimer.current);
+    setZeroMessage(message);
+    if (message) zeroTimer.current = window.setTimeout(() => setZeroMessage(""), 1100);
+  }
+  function zero() {
+    if (!sensor || !air) return;
+    clearTimeout(zeroTimer.current);
+    quick.current = new QuickZero();
+    setZeroMessage("Hold still…");
+    zeroTimer.current = window.setTimeout(() => endZero("Moved · try again"), 4000);
+  }
+  function clutch() {
+    endZero();
+    motion.reset(motion.bias);
+    stats.current.last = 0;
+  }
   function save(next: Profile[]) {
     try {
       store(next, localStorage);
       update(next);
+      return true;
     } catch {
       alert("Could not save. Check storage, profile fields and the 50-profile limit.");
+      return false;
     }
   }
   function reset() {
-    motion.reset(p.bias);
+    endZero();
+    motion.reset(biasFor(p, currentAngle()));
+    stats.current.last = 0;
   }
   function action(a: Action, down?: boolean) {
     if (a === "precision") {
@@ -345,7 +363,8 @@ function App() {
   useEffect(() => {
     reset();
     release();
-  }, [tab, live, p.name, wide]);
+    if (!live) calibrate(false);
+  }, [tab, live, p.name, wide, calibrating]);
   useEffect(() => {
     if (!p.awake || !live || !("wakeLock" in navigator)) return;
     let disposed = false,
@@ -362,20 +381,19 @@ function App() {
       lock?.release();
     };
   }, [p.awake, live]);
-  async function allow(calibrate = false) {
+  async function allow(startCalibration = false) {
     try {
       await permission();
       enable(true);
-      if (calibrate) {
-        draft.current = { ...p };
-        stage(0);
+      if (startCalibration) {
+        calibrate(true);
         go("Air Mouse");
       }
       const last = stats.current.seen;
       setTimeout(() => {
         if (stats.current.seen === last) {
           enable(false);
-          stage(-1);
+          calibrate(false);
           alert("No rotation readings. Check Safari permissions or use Trackpad.");
         }
       }, 3000);
@@ -390,16 +408,18 @@ function App() {
       const r = e.rotationRate,
         s = stats.current;
       if (r?.alpha == null || r.beta == null || r.gamma == null) return;
-      const now = performance.now(),
+      const now = e.timeStamp || performance.now(),
         dt = (now - s.last) / 1000;
       s.last = now;
       s.seen++;
+      if (calibrating) return;
       if (dt > 0 && dt < 0.1) s.hz = 0.9 * s.hz + 0.1 / dt;
       const a = e.acceleration,
         g = e.accelerationIncludingGravity;
+      const gravity = g?.z != null ? Math.hypot(g.x ?? 0, g.y ?? 0, g.z) : 9.81;
       if (
         control &&
-        step < 0 &&
+        !quick.current &&
         a &&
         Math.hypot(a.x || 0, a.y || 0, a.z || 0) > 21 &&
         now - s.shake > 1000
@@ -408,67 +428,28 @@ function App() {
         s.shake = now;
       }
       if (!air) return;
-      const angle = screen.orientation?.angle ?? Number(Reflect.get(window, "orientation") || 0);
-      const raw = axes(
-        r.alpha,
-        r.beta,
-        r.gamma,
-        angle,
-        step >= 0 ? draft.current.sensorOrder : p.sensorOrder,
-      );
-      if (step >= 1 && step <= 3) {
-        samples.current.push([r.alpha, r.beta, r.gamma, angle]);
-        if (samples.current.length > 500) samples.current.shift();
+      const angle = currentAngle();
+      if (s.angle !== angle) {
+        s.angle = angle;
+        reset();
+        return;
       }
-      const delta = motion.step(
-        raw,
-        dt,
-        step === 4 ? draft.current : p,
-        precise,
-        g ? Math.hypot(g.x || 0, g.y || 0, g.z || 0) : 9.81,
-      );
-      if ((step < 0 && (holding || p.continuous)) || step === 4) send("move", ...delta);
+      const raw = project([r.alpha, r.beta, r.gamma], angle, p);
+      if (quick.current) {
+        const offset = quick.current.feed(raw, dt, gravity);
+        if (offset) {
+          motion.reset(offset);
+          endZero("Centered");
+        }
+        return;
+      }
+      const delta = motion.step(raw, dt, p, precise, gravity);
+      const active = p.remoteMode && p.continuous ? !holding : holding || p.continuous;
+      if (active) send("move", ...delta);
     }
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
-  }, [sensor, live, tab, p, step, precise, holding]);
-  function next() {
-    const values = samples.current;
-    if (step === 1) {
-      if (values.length < 20 || values.some((v) => Math.hypot(...v.slice(0, 3)) > 4)) {
-        alert("Keep the phone still and try again.");
-        samples.current = [];
-        return;
-      }
-      baseline.current = [0, 1, 2].map((i) => values.reduce((a, b) => a + b[i], 0) / values.length);
-    }
-    if (step === 2 || step === 3) {
-      const axis = step - 2;
-      if (step === 2) draft.current.sensorOrder = detectOrder(values);
-      const mapped = values.map(([a, b, c, angle]) => axes(a, b, c, angle, draft.current.sensorOrder));
-      if (!mapped.some((v) => v[axis] > 6) || !mapped.some((v) => v[axis] < -6)) {
-        alert("Move in both directions before continuing.");
-        return;
-      }
-      const [a, b, c] = baseline.current;
-      draft.current.bias = axes(a, b, c, values[0][3], draft.current.sensorOrder) as [number, number];
-      motion.reset(draft.current.bias);
-    }
-    samples.current = [];
-    if (step === 5) {
-      save([draft.current, ...items.slice(1)]);
-      motion.reset(draft.current.bias);
-      stage(-1);
-    } else stage(step + 1);
-  }
-  const [ready, canContinue] = useState(false);
-  useEffect(() => {
-    canContinue(false);
-    if (step === 1) {
-      const t = setTimeout(() => canContinue(true), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [step]);
+  }, [sensor, live, tab, p, calibrating, precise, holding]);
   const style = {
     "--accent": p.accent,
     "--bg": p.customColors ? p.background : undefined,
@@ -598,12 +579,12 @@ function App() {
             <button aria-label="Disconnect" onClick={() => link.close(true)}>
               <LogOut />
             </button>
-            {control && (
+            {control && !calibrating && (
               <button aria-label="Focus mode" onClick={() => expand(!full)}>
                 {full ? <Minimize /> : <Maximize />}
               </button>
             )}
-            {!full && (
+            {!full && !calibrating && (
               <button aria-label="Settings" onClick={() => go("Settings")}>
                 <Settings />
               </button>
@@ -624,37 +605,36 @@ function App() {
         ) : (
           <Access />
         )
-      ) : step >= 0 ? (
-        <section className="settings">
-          <h2>Calibration · {step + 1}/6</h2>
-          <p>{steps[step]}</p>
-          {step === 4 &&
-            (["x", "y"] as const).map((k) => (
-              <label key={k}>
-                {k.toUpperCase()}
-                <input
-                  type="range"
-                  min="1"
-                  max="60"
-                  defaultValue={p[k]}
-                  onChange={(e) => {
-                    draft.current[k] = +e.target.value;
-                  }}
-                />
-              </label>
-            ))}
-          <button className="blue" disabled={step === 1 && !ready} onClick={next}>
-            {step === 5 ? "Save" : "Continue"}
-          </button>
-          <button
-            onClick={() => {
-              reset();
-              stage(-1);
-            }}
-          >
-            Cancel
-          </button>
-        </section>
+      ) : calibrating ? (
+        <Calibrate
+          profile={p}
+          send={send}
+          finish={(next) => {
+            if (next && !save([next, ...items.slice(1)])) return;
+            calibrate(false);
+          }}
+        />
+      ) : air && p.remoteMode ? (
+        <Handset
+          profile={p}
+          sensor={sensor}
+          precise={precise}
+          holding={holding}
+          send={send}
+          enable={() => allow()}
+          calibrate={() => allow(true)}
+          recenter={zero}
+          clutch={clutch}
+          zeroMessage={zeroMessage}
+          hold={hold}
+          fine={fine}
+          toggle={() => {
+            release();
+            reset();
+            save([{ ...p, continuous: !p.continuous }, ...items.slice(1)]);
+          }}
+          allowed={link.allowed}
+        />
       ) : control ? (
         <section className="controls">
           {air && !sensor && (
@@ -675,7 +655,7 @@ function App() {
       ) : (
         <Remote />
       )}
-      {live && !full && step < 0 && (
+      {live && !full && !calibrating && (
         <nav>
           {Object.entries(tabs).map(([k, I]) => (
             <button

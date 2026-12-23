@@ -488,7 +488,7 @@ def main():
             label = ""
             if node:
                 title = "You’re connected"
-                body = "Hold the blue area and turn your wrist. For fine tuning, open Settings → Calibrate air mouse on your phone."
+                body = "Tap Calibrate on your iPhone. Follow the arrows, then save. A clicks, B right-clicks and the directional pad scrolls."
                 if not state.get("show_link"):
                     code = ""
         if p and step == "ready":

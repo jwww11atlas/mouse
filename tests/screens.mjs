@@ -65,6 +65,13 @@ try {
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => console.error(e.name));
   const cdp = await page.context().newCDPSession(page);
+  const inputs = [];
+  page.on("websocket", (ws) =>
+    ws.on("framesent", ({ payload }) => {
+      const command = JSON.parse(String(payload))[2];
+      if (command[0] !== "ping") inputs.push(command);
+    }),
+  );
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
@@ -80,7 +87,47 @@ try {
   await page.getByRole("button", { name: "Create passkey" }).click();
   assert.equal(page.url(), "https://pc.atlas.test/");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByText("Hold to move").waitFor();
+  await page.getByRole("button", { name: "Enable motion", exact:true }).waitFor();
+  await page.getByRole("button", { name: "A · Left click" }).tap();
+  await page.getByRole("button", { name: "B · Right click" }).tap();
+  await page.getByRole("button", { name: "Scroll up" }).tap();
+  await page.getByRole("button", { name: "Calibrate" }).tap();
+  await page.getByText("Aim at the center").waitFor();
+  await check(page, "calibration", 390, 844);
+  await page.evaluate(() => {
+    let time = 10;
+    function emit(alpha, beta, count) {
+      for (let i = 0; i < count; i++) {
+        const event = new Event("devicemotion");
+        time += 1000 / 60;
+        Object.defineProperties(event, {
+          timeStamp: { value: time },
+          rotationRate: { value: { alpha, beta, gamma: 0 } },
+        });
+        window.dispatchEvent(event);
+      }
+    }
+    emit(0, 0, 125);
+    for (const [a, b] of [
+      [-40, 0],
+      [40, 0],
+      [0, 30],
+      [0, -30],
+    ]) {
+      emit(a, b, 30);
+      emit(0, 0, 25);
+    }
+  });
+  await page.getByText("Test your aim").waitFor();
+  await check(page, "preview", 390, 844);
+  assert.ok(inputs.some(([op, key]) => op === "press" && key === "primary"));
+  assert.ok(inputs.some(([op, key]) => op === "release" && key === "secondary"));
+  assert.ok(inputs.some(([op]) => op === "scroll"));
+  assert.ok(!inputs.some(([op]) => op === "move"));
+  await page.getByText("Save calibration").tap();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.profiles)[0].x), 36);
+  await page.getByRole("button", { name: "Change pointing mode" }).tap();
+  await page.getByText("Hold to aim").waitFor();
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     for (const name of ["Air Mouse", "Trackpad", "Keyboard", "Media", "Settings"]) {

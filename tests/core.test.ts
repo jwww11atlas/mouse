@@ -3,7 +3,69 @@ import assert from "node:assert/strict";
 import { Motion, axes, detectOrder } from "../apps/controller/src/motion.ts";
 import { defaults, preset, parseProfile, store, load, positions } from "../apps/controller/src/model.ts";
 import { Pad, swipe, gesture } from "../apps/controller/src/gestures.ts";
+import { Calibration, fit, project, QuickZero, type Vec } from "../apps/controller/src/calibration.ts";
 const p = preset("Everyday");
+test("quick recenter ignores wrist turns and measures the remaining bias", () => {
+  const zero = new QuickZero();
+  for (let i = 0; i < 30; i++) assert.equal(zero.feed([0.2, 0.1], 1 / 60, 9.81), undefined);
+  zero.feed([25, 0], 1 / 60, 9.81);
+  for (let i = 0; i < 40; i++) assert.equal(zero.feed([-0.2, 0.3], 1 / 60, 9.81), undefined);
+  assert.deepEqual(zero.feed([-0.2, 0.3], 0.05, 9.81), [-0.2, 0.3]);
+});
+function sweep(cal: Calibration, rate: Vec, hz = 60) {
+  for (let i = 0; i < hz / 2; i++) cal.feed(rate, 1 / hz);
+  for (let i = 0; i < hz * 0.4; i++) cal.feed([0, 0, 0], 1 / hz);
+}
+test("stillness requires a full uninterrupted hold and ignores isolated small spikes", () => {
+  const cal = new Calibration();
+  for (let i = 0; i < 110; i++) cal.feed([0, 0, 0], 1 / 60);
+  cal.feed([35, 0, 0], 1 / 60);
+  assert.equal(cal.progress, 0);
+  for (let i = 0; i < 122; i++) cal.feed([0.25, -0.2, i === 11 ? 2.9 : 0], 1 / 60);
+  assert.deepEqual(cal.zero, [0.25, -0.2, 0]);
+  assert.equal(cal.phase, "right");
+  cal.feed([0, 0, 0], 0.4);
+  assert.equal(cal.phase, "still");
+});
+test("learned grip resolves coupled axes and rejects parallel gestures", () => {
+  const basis = fit([0.2, 0.1, 0], [12, 16, 0], [-9, 12, 0]);
+  assert.ok(basis);
+  assert.equal(fit([0, 0, 0], [0, 15, 0], [1, 18, 1]), null);
+  const calibrated = { ...p, alignment: { "270": basis } };
+  const [x, y] = project([12.2, 16.1, 0], -90, calibrated);
+  assert.ok(Math.abs(y) < 0.001 && Math.abs(x - 20) < 0.001);
+  assert.deepEqual(project([0.2, 0.1, 0], 270, calibrated), [0, 0]);
+  assert.ok(Math.abs(project([-8.8, 12.1, 0], 270, calibrated)[1] + 15) < 0.001);
+});
+test("calibration uses actual angular travel at different rates and saves per orientation", () => {
+  for (const hz of [30, 60, 120]) {
+    const c = new Calibration();
+    for (let i = 0; i < hz * 2 + 1; i++) c.feed([0, 0, 0], 1 / hz);
+    sweep(c, [-40, 0, 0], hz);
+    assert.equal(c.phase, "returnX");
+    sweep(c, [40, 0, 0], hz);
+    sweep(c, [0, 22, 0], hz);
+    sweep(c, [0, -22, 0], hz);
+    assert.equal(c.phase, "preview");
+    const tuned = c.apply(p, 0);
+    assert.equal(tuned.x, 36);
+    assert.equal(tuned.y, 40);
+    const turned = c.apply(tuned, 90);
+    assert.deepEqual(parseProfile(JSON.stringify(turned)).alignment, turned.alignment);
+    assert.deepEqual(Object.keys(turned.alignment), ["0", "90"]);
+  }
+});
+test("a short flick or missing return cannot pass calibration", () => {
+  const c = new Calibration();
+  for (let i = 0; i < 125; i++) c.feed([0, 0, 0], 1 / 60);
+  c.feed([120, 0, 0], 1 / 60);
+  sweep(c, [0, 0, 0]);
+  assert.equal(c.phase, "right");
+  sweep(c, [32, 0, 0]);
+  sweep(c, [0, 30, 0]);
+  assert.equal(c.phase, "returnX");
+  assert.throws(() => c.apply(p, 0));
+});
 test("layout clamps and separates conflicting tools", () => {
   const b = { ...p.portrait.buttons[0], left: 85, top: 12 };
   const result = positions([b, b, b], 50, 10);

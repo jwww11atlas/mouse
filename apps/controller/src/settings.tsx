@@ -176,6 +176,11 @@ export function Settings({ items, save, calibrate, diagnostics }: Props) {
       </button>
       <details>
         <summary>Motion</summary>
+        {fields("remoteMode")}
+        <p>
+          Turn off Remote mode to use the customizable air mouse pad. Calibrate separately in each
+          orientation.
+        </p>
         {fields(
           "continuous",
           "x",

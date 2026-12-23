@@ -26,12 +26,19 @@ export class Motion {
     this.still = 0;
   }
   step(raw: number[], dt: number, p: Profile, fine: boolean, gravity = 9.81) {
-    if (dt <= 0 || dt > 0.1 || !raw.every(Number.isFinite)) return [0, 0];
+    if (!Number.isFinite(dt) || dt <= 0 || dt > 0.12 || !raw.every(Number.isFinite)) {
+      this.reset(this.bias);
+      return [0, 0];
+    }
     const rate = raw.map((v, i) => v - this.bias[i]);
     const speed = Math.hypot(...rate);
     this.still = speed < 1.1 && Math.abs(gravity - 9.81) < 0.65 ? this.still + dt : 0;
     if (this.still > 0.55) this.bias = this.bias.map((b, i) => b + rate[i] * dt * 0.35);
     const dead = p.deadZone + p.tremor * 0.005;
+    if (this.still > 0.55 && speed < Math.max(dead, 0.6)) {
+      this.out = [0, 0];
+      return [0, 0];
+    }
     // Speed-adaptive low pass: progressively open the cutoff during a flick.
     const cutoff = 2.5 + Math.min(40, speed * 0.65);
     const mix = p.smoothing === 0 ? 1 : 1 - Math.exp((-2 * Math.PI * dt * cutoff * 35) / p.smoothing);
