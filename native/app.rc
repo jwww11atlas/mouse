@@ -1,0 +1,64 @@
+#include <windows.h>
+1 ICON "../receiver/icon.ico"
+1 24 "app.manifest"
+100 DIALOGEX 0, 0, 348, 357
+STYLE DS_SETFONT | DS_CENTER | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Atlas Mouse"
+FONT 10, "Segoe UI"
+BEGIN
+    ICON 1, 10, 14, 11, 22, 22
+    LTEXT "Atlas Mouse", 11, 42, 9, 292, 16, SS_NOPREFIX
+    LTEXT "Checking private connection...", 12, 42, 26, 295, 14, SS_NOPREFIX
+    PUSHBUTTON "Pause input", 13, 12, 45, 102, 21
+    PUSHBUTTON "Disconnect", 14, 119, 45, 104, 21
+    PUSHBUTTON "Pair new device", 15, 228, 45, 108, 21
+    AUTORADIOBUTTON "Connect", 20, 12, 76, 78, 20, BS_PUSHLIKE | WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Devices", 21, 91, 76, 78, 20, BS_PUSHLIKE
+    AUTORADIOBUTTON "Settings", 22, 170, 76, 77, 20, BS_PUSHLIKE
+    AUTORADIOBUTTON "Diagnostics", 23, 248, 76, 88, 20, BS_PUSHLIKE
+
+    LTEXT "", 30, 14, 106, 320, 16, SS_NOPREFIX | WS_GROUP
+    LTEXT "", 31, 14, 124, 320, 43, SS_NOPREFIX
+    CONTROL "", 32, "Static", SS_BITMAP | SS_CENTERIMAGE, 12, 168, 324, 118
+    PUSHBUTTON "Continue", 33, 12, 291, 230, 21
+    PUSHBUTTON "Cancel", 34, 247, 291, 89, 21
+    EDITTEXT 35, 12, 291, 230, 20, ES_READONLY | ES_AUTOHSCROLL
+    PUSHBUTTON "Copy link", 36, 247, 291, 89, 21
+
+    LTEXT "Paired devices", 40, 14, 108, 320, 16
+    LISTBOX 41, 12, 130, 324, 148, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON "Revoke selected", 42, 12, 291, 158, 21
+    PUSHBUTTON "Remove all devices", 43, 176, 291, 160, 21
+
+    AUTOCHECKBOX "Allow keyboard until exit", 50, 14, 106, 155, 15
+    AUTOCHECKBOX "Start with Windows", 51, 177, 106, 150, 15
+    LTEXT "Emergency pause: Ctrl + Alt + F (1-12)", 52, 14, 135, 240, 15
+    EDITTEXT 53, 260, 131, 65, 18, ES_NUMBER
+    LTEXT "Idle timeout in seconds (30-900)", 54, 14, 158, 240, 15
+    EDITTEXT 55, 260, 154, 65, 18, ES_NUMBER
+    LTEXT "Keep recent events in memory (0-30 days)", 56, 14, 181, 240, 15
+    EDITTEXT 57, 260, 177, 65, 18, ES_NUMBER
+    LTEXT "Allowed media and editing shortcuts", 58, 14, 204, 310, 14
+    AUTOCHECKBOX "Play",60,14,220,75,15
+    AUTOCHECKBOX "Next",61,95,220,75,15
+    AUTOCHECKBOX "Previous",62,176,220,75,15
+    AUTOCHECKBOX "Louder",63,257,220,75,15
+    AUTOCHECKBOX "Quieter",64,14,237,75,15
+    AUTOCHECKBOX "Mute",65,95,237,75,15
+    AUTOCHECKBOX "Back",66,176,237,75,15
+    AUTOCHECKBOX "Forward",67,257,237,75,15
+    AUTOCHECKBOX "Full screen",68,14,254,75,15
+    AUTOCHECKBOX "Volume",69,95,254,75,15
+    AUTOCHECKBOX "Copy",70,176,254,75,15
+    AUTOCHECKBOX "Paste",71,257,254,75,15
+    AUTOCHECKBOX "Cut",72,14,271,75,15
+    AUTOCHECKBOX "Undo",73,95,271,75,15
+    AUTOCHECKBOX "Redo",74,176,271,75,15
+    AUTOCHECKBOX "Select all",75,257,271,75,15
+    PUSHBUTTON "Apply and disconnect", 76, 12, 291, 324, 21
+
+    LTEXT "Recent events", 80, 14, 108, 320, 16
+    LISTBOX 81, 12, 130, 324, 182, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT "", 90, 14, 332, 254, 16, SS_NOPREFIX
+    PUSHBUTTON "Exit", 91, 272, 326, 64, 21
+END

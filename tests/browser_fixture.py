@@ -1,7 +1,10 @@
 """Loopback TLS test with fake Serve metadata. Never import the native input driver."""
 
+import asyncio
 import datetime as dt
+import os
 import socket
+import ssl
 import sys
 import tempfile
 from pathlib import Path
@@ -40,6 +43,30 @@ async def proxy(scope, receive, send):
     await app(scope, receive, send)
 
 
+async def relay(client, writer):
+    reader, upstream = await asyncio.open_connection("127.0.0.1", int(os.environ["ATLAS_TEST_PORT"]))
+
+    async def copy(src, dest):
+        try:
+            while data := await src.read(65536):
+                dest.write(data)
+                await dest.drain()
+        except ConnectionError:
+            pass
+        finally:
+            dest.close()
+
+    await asyncio.gather(copy(client, upstream), copy(reader, writer))
+
+
+async def native(pem):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pem)
+    async with await asyncio.start_server(relay, "127.0.0.1", 0, ssl=context) as server:
+        print(server.sockets[0].getsockname()[1], os.environ["ATLAS_TEST_PAIR"], flush=True)
+        await server.serve_forever()
+
+
 with tempfile.TemporaryDirectory() as folder:
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, host)])
@@ -60,6 +87,9 @@ with tempfile.TemporaryDirectory() as folder:
         key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption())
         + cert.public_bytes(ser.Encoding.PEM)
     )
+    if "ATLAS_TEST_PORT" in os.environ:
+        asyncio.run(native(pem))
+        sys.exit()
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     config = uvicorn.Config(

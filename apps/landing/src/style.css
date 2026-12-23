@@ -226,21 +226,21 @@ small {
 }
 .glass strong {
   position: absolute;
-  bottom: 16%;
+  bottom: 45%;
   font-weight: 500;
   font-size: 13px;
 }
 .glass .target {
   width: 42px;
-  margin-top: 58px;
+  margin-bottom: 134px;
 }
 .zones {
   display: flex;
   position: absolute;
-  inset: 0 0 auto;
+  inset: auto 0 0;
   height: 39%;
   gap: 20%;
-  border-bottom: 1px solid #274a78;
+  border-top: 1px solid #274a78;
 }
 .zones span {
   flex: 1;
@@ -250,7 +250,7 @@ small {
 }
 .glass .wheel {
   position: absolute;
-  top: 0;
+  bottom: 0;
   width: 20%;
   height: 39%;
   display: grid;
@@ -266,7 +266,7 @@ small {
 }
 .glass small {
   position: absolute;
-  bottom: 11px;
+  top: 11px;
   right: 12px;
   display: flex;
   gap: 5px;

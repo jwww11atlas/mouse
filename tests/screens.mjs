@@ -243,6 +243,12 @@ try {
       await page.locator("nav").getByRole("button", { name }).click();
       await check(page, name, w, h);
       if (name === "Air Mouse") {
+        const pad = await page.locator(".airPanel").boundingBox();
+        const row = await page.locator(".zones").boundingBox();
+        const label = await page.locator(".aimPad strong").boundingBox();
+        assert.ok(Math.abs(row.y + row.height - pad.y - pad.height) < 2);
+        if (label) assert.ok(label.y + label.height <= row.y);
+        assert.ok((await toggle.boundingBox()).y < row.y);
         await toggle.tap();
         await check(page, "Joystick", w, h);
         const [r, l, strip, base, thumb, panel] = await Promise.all(
@@ -259,7 +265,9 @@ try {
         assert.ok(Math.abs(center(strip) - center(panel)) < 1);
         assert.ok(center(l) < center(strip) && center(strip) < center(r));
         assert.ok(l.height > panel.height * 0.37 && r.height === l.height);
-        assert.ok(base.y >= l.y + l.height);
+        assert.ok(base.y + base.height <= l.y);
+        assert.ok(Math.abs(l.y + l.height - panel.y - panel.height) < 2);
+        assert.ok(Math.abs(strip.y - l.y) < 1 && Math.abs(r.y - l.y) < 1);
         assert.ok(
           Math.abs(r.width - l.width) < 1 && Math.abs(center(r) + center(l) - 2 * center(strip)) < 1,
         );

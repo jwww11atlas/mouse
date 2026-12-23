@@ -28,6 +28,6 @@ Treat a paired phone with an open session like a physical keyboard and mouse. Ev
 
 ## Dependency review
 
-The initial unfiltered Python audit reported **CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9** in Pillow 13.0.0 (no fixed version reported). It concerns integer division/modulo in ImageMath on specially crafted pixel data. Atlas generates local icons and QR images only. Packaging excludes `PIL.ImageMath` and `PIL._imagingmath` and rejects a matching native library. The release audit excludes only that advisory. Recheck with `python -m pip_audit --local`, upgrade and remove the exception when a fix is available. The portable executable is unsigned. Verify the source/build or release hash before running it.
+The release checks audit the locked Rust dependencies with cargo-audit. The Python reference test environment excludes **CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9** in Pillow 13.0.0 from its audit. The Rust executable includes neither Python nor Pillow. Recheck with `python -m pip_audit --local`, upgrade and remove the exception when a fix is available. The portable executable is unsigned. Verify the source/build or release hash before running it.
 
 Report security concerns privately to the repository owner. Include versions and redacted observations only. Never share QR codes, cookies, personal addresses, passkey responses or DPAPI files.

@@ -240,9 +240,9 @@ section {
   grid-template-columns: 1fr var(--strip) 1fr;
   grid-template-rows: 100%;
   position: absolute;
-  inset: 1px 1px auto;
+  inset: auto 1px 1px;
   height: var(--row);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-top: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
 }
 .airPanel .zones button:not(.wheel) {
   min-height: 0;
@@ -271,12 +271,12 @@ section {
 }
 .airPanel .aimPad .target {
   position: absolute;
-  top: 61%;
+  top: 27%;
   translate: 0 -50%;
   width: min(86px, 13cqh);
 }
 .airPanel .aimPad strong {
-  bottom: 15%;
+  bottom: 46%;
 }
 .airPanel .wheel {
   grid-column: 2;
@@ -312,7 +312,7 @@ section {
 }
 .airPanel .stickSwitch {
   position: absolute;
-  bottom: 4px;
+  top: 4px;
   right: 8px;
   min-height: 44px;
   padding: 0 8px;
@@ -344,7 +344,7 @@ section {
   translate: 14px 0;
 }
 .airPanel .stickPad {
-  padding: var(--row) 0 min(40px, 7cqh);
+  padding: min(40px, 7cqh) 0 var(--row);
   background: var(--panel);
 }
 .airPanel .stick {
@@ -372,21 +372,21 @@ section {
 }
 @container (max-height: 370px) {
   .airPanel .aimPad strong {
-    bottom: 16%;
+    bottom: 45%;
     font-size: 14px;
   }
   .airPanel .aimPad .target {
     width: 11cqh;
-    top: 60%;
+    top: 28%;
   }
 }
 @container (max-height: 285px) {
   .airPanel .aimPad strong {
-    bottom: 9%;
+    bottom: 44%;
   }
   .airPanel .stickSwitch {
     right: 3px;
-    bottom: 0;
+    top: 0;
   }
 }
 @container (max-height: 200px) {
@@ -394,7 +394,7 @@ section {
     display: none;
   }
   .airPanel .aimPad strong {
-    bottom: 24%;
+    bottom: 49%;
     font-size: 14px;
   }
 }
