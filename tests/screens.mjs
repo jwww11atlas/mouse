@@ -126,8 +126,11 @@ try {
   });
   await page.getByText("Test your aim").waitFor();
   await check(page, "preview", 390, 844);
-  assert.ok(inputs.some(([op, key]) => op === "press" && key === "primary"));
-  assert.ok(inputs.some(([op, key]) => op === "release" && key === "secondary"));
+  const clicks = () => inputs.filter(([op]) => op === "click" || op === "press");
+  assert.deepEqual(clicks(), [
+    ["click", "primary"],
+    ["click", "secondary"],
+  ]);
   assert.ok(inputs.some(([op]) => op === "scroll"));
   assert.ok(!inputs.some(([op]) => op === "move"));
   await page.getByText("Save calibration").tap();
@@ -149,12 +152,26 @@ try {
   await aim.hover();
   await page.mouse.down();
   await turn();
+  await page.locator(".zones button").first().tap({ force: true });
+  await wheel.tap();
   await page.mouse.up();
   const moves = () => inputs.filter(([op]) => op === "move").length;
   const count = moves();
   assert.ok(count > 0);
   await turn();
   assert.equal(moves(), count);
+  for (const zone of await page.locator(".zones button").all()) {
+    await zone.hover();
+    await page.mouse.down();
+    await page.getByText("Moving", { exact: true }).waitFor();
+    const before = moves();
+    await turn();
+    await page.mouse.up();
+    assert.ok(moves() > before);
+  }
+  assert.equal(clicks().length, 2);
+  await page.locator(".zones button").first().tap();
+  assert.deepEqual(clicks().at(-1), ["click", "secondary"]);
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     for (const name of ["Air Mouse", "Trackpad", "Keyboard", "Media", "Settings"]) {

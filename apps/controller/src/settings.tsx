@@ -177,8 +177,8 @@ export function Settings({ items, save, calibrate, diagnostics }: Props) {
       <details>
         <summary>Motion</summary>
         <p>
-          Hold the large pad to move. Continuous mode lets you move without holding it. Calibrate
-          separately in each orientation.
+          Hold anywhere except the wheel to aim. Tap R or L to click after releasing. In Continuous mode,
+          tap the upper pad to pause before clicking. Calibrate separately in each orientation.
         </p>
         {fields(
           "continuous",

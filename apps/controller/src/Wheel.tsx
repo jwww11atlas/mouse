@@ -1,12 +1,14 @@
-import { useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, type PointerEvent } from "react";
 import { sendWheel } from "./wheelGesture";
 
 export function Wheel({
   speed,
   natural,
   send,
+  aiming,
 }: {
   speed: number;
+  aiming: boolean;
   natural: boolean;
   send: (...args: (string | number)[]) => void;
 }) {
@@ -16,8 +18,12 @@ export function Wheel({
     last: number;
     x: number;
     time: number;
+    canClick: boolean;
     moved: boolean;
   } | null>(null);
+  useLayoutEffect(() => {
+    if (aiming && drag.current) drag.current.canClick = false;
+  }, [aiming]);
   function move(e: PointerEvent<HTMLButtonElement>) {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
@@ -48,6 +54,7 @@ export function Wheel({
           last: e.clientY,
           x: e.clientX,
           time: e.timeStamp,
+          canClick: !aiming,
           moved: false,
         };
       }}
@@ -56,7 +63,7 @@ export function Wheel({
         const d = drag.current;
         if (!d || d.id !== e.pointerId) return;
         move(e);
-        if (!d.moved && e.timeStamp - d.time < 350) send("click", "middle");
+        if (d.canClick && !d.moved && e.timeStamp - d.time < 350) send("click", "middle");
         cancel(e);
       }}
       onPointerCancel={cancel}

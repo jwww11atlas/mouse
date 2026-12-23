@@ -293,7 +293,18 @@ function App() {
     setZeroMessage("Hold still…");
     zeroTimer.current = window.setTimeout(() => endZero("Moved · try again"), 4000);
   }
+  const pendingTap = useRef<{ id: number; time: number; x: number; y: number; timer: number } | null>(
+    null,
+  );
+  const [paused, pause] = useState(false);
+  const continuous = sensor && p.continuous && !paused;
+  const aiming = continuous || holding;
+  function clearTap() {
+    clearTimeout(pendingTap.current?.timer);
+    pendingTap.current = null;
+  }
   function setAim(pointer: number | null) {
+    clearTap();
     aimPointer.current = pointer;
     hold(pointer !== null);
     if (link.pending?.[0] === "move") link.pending = null;
@@ -302,7 +313,26 @@ function App() {
     stats.current.last = 0;
   }
   function stopAim(e: PointerEvent<HTMLButtonElement>) {
+    if (pendingTap.current?.id === e.pointerId) clearTap();
     if (aimPointer.current === e.pointerId) setAim(null);
+  }
+  function zoneDown(e: PointerEvent<HTMLButtonElement>) {
+    if (continuous || aimPointer.current !== null || pendingTap.current) return;
+    const id = e.pointerId;
+    e.currentTarget.setPointerCapture(id);
+    const timer = window.setTimeout(() => {
+      if (pendingTap.current?.id !== id) return;
+      if (sensor) setAim(id);
+      else clearTap();
+    }, 220);
+    pendingTap.current = { id, time: e.timeStamp, x: e.clientX, y: e.clientY, timer };
+  }
+  function zoneMove(e: PointerEvent<HTMLButtonElement>) {
+    const tap = pendingTap.current;
+    if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) {
+      if (sensor) setAim(e.pointerId);
+      else clearTap();
+    }
   }
   function save(next: Profile[]) {
     try {
@@ -343,6 +373,8 @@ function App() {
   pad.p = p;
   pad.act = action;
   function release() {
+    clearTap();
+    pause(false);
     pad.stop();
     aimPointer.current = null;
     if (link.pending?.[0] === "move") link.pending = null;
@@ -455,11 +487,11 @@ function App() {
         return;
       }
       const delta = motion.step(raw, dt, p, precise, gravity);
-      if (aimPointer.current !== null || p.continuous) send("move", ...delta);
+      if (aimPointer.current !== null || continuous) send("move", ...delta);
     }
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
-  }, [sensor, live, tab, p, calibrating, precise]);
+  }, [sensor, live, tab, p, calibrating, precise, continuous]);
   const style = {
     "--accent": p.accent,
     "--bg": p.customColors ? p.background : undefined,
@@ -477,14 +509,26 @@ function App() {
     <div className="airPanel" style={{ minHeight: layout.air }}>
       <button
         type="button"
-        className={`surface aimPad ${sensor && (holding || p.continuous) ? "moving" : ""}`}
-        aria-label={sensor ? "Hold to move" : "Enable motion"}
-        aria-pressed={sensor && (holding || p.continuous)}
+        className={`surface aimPad ${aiming ? "moving" : ""}`}
+        aria-label={
+          !sensor
+            ? "Enable motion"
+            : p.continuous
+              ? paused
+                ? "Resume motion"
+                : "Pause motion"
+              : "Hold to move"
+        }
+        aria-pressed={aiming}
         onClick={() => {
           if (!sensor) allow();
+          else if (p.continuous) {
+            setAim(null);
+            pause(!paused);
+          }
         }}
         onPointerDown={(e) => {
-          if (!sensor || aimPointer.current !== null) return;
+          if (!sensor || aimPointer.current !== null || p.continuous) return;
           capture(e);
           setAim(e.pointerId);
         }}
@@ -497,14 +541,47 @@ function App() {
           {zeroMessage ||
             (!sensor
               ? "Tap to enable motion"
-              : p.continuous
-                ? "Continuous"
-                : holding
-                  ? "Moving"
+              : holding
+                ? "Moving"
+                : p.continuous
+                  ? paused
+                    ? "Tap to resume"
+                    : "Tap to pause"
                   : "Hold to move")}
         </strong>
       </button>
-      <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} />
+      <Wheel speed={p.scrollSpeed} natural={p.natural} send={send} aiming={aiming} />
+      <div className={`zones ${p.leftHand ? "reverse" : ""}`}>
+        {["secondary", "primary"].map((key) => (
+          <button
+            type="button"
+            key={key}
+            aria-label={key === "secondary" ? "Right" : "Left"}
+            aria-disabled={aiming}
+            onPointerDown={zoneDown}
+            onPointerMove={zoneMove}
+            onPointerCancel={stopAim}
+            onLostPointerCapture={stopAim}
+            onPointerUp={(e) => {
+              const tap = pendingTap.current;
+              if (
+                tap?.id === e.pointerId &&
+                !continuous &&
+                aimPointer.current === null &&
+                e.timeStamp - tap.time < 220 &&
+                Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 12
+              )
+                send("click", key);
+              stopAim(e);
+            }}
+            onClick={(e) => {
+              if (e.detail === 0 && !aiming && !pendingTap.current) send("click", key);
+            }}
+          >
+            {key === "secondary" ? "R" : "L"}
+          </button>
+        ))}
+      </div>
     </div>
   ) : (
     <div
@@ -566,8 +643,8 @@ function App() {
       </div>
     ),
     buttons: (
-      <div className={`clicks ${air ? "airClicks" : ""} ${p.leftHand ? "reverse" : ""}`}>
-        {(air ? ["primary", "secondary"] : ["primary", "middle", "secondary"]).map((k) => (
+      <div className={`clicks ${p.leftHand ? "reverse" : ""}`}>
+        {["primary", "middle", "secondary"].map((k) => (
           <button
             type="button"
             key={k}
@@ -659,11 +736,13 @@ function App() {
         />
       ) : control ? (
         <section className="controls">
-          {layout.groups.map((k) => (
-            <div className={`group g-${k}`} key={k}>
-              {groups[k]}
-            </div>
-          ))}
+          {layout.groups
+            .filter((k) => !air || k !== "buttons")
+            .map((k) => (
+              <div className={`group g-${k}`} key={k}>
+                {groups[k]}
+              </div>
+            ))}
         </section>
       ) : tab === "Settings" ? (
         <Preferences items={items} save={save} calibrate={() => allow(true)} diagnostics={diagnostics} />

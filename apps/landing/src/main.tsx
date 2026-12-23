@@ -45,6 +45,10 @@ function Phone() {
             <i className="wheel" />
             <Target />
             <strong>Hold to move</strong>
+            <div className="zones">
+              <span>R</span>
+              <span>L</span>
+            </div>
           </div>
           <div className="tools">
             <span>
@@ -55,10 +59,6 @@ function Phone() {
               <Focus />
               Precision
             </span>
-          </div>
-          <div className="clicks">
-            <span>Left</span>
-            <span>Right</span>
           </div>
           <div className="dock">
             <MousePointer2 />
